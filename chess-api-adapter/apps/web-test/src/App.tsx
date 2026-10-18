@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   clearLeds,
   highlightMove,
+  MockAdapter,
   WebBluetoothTransport,
   type BoardAdapter,
   type ConnectionStatus,
@@ -20,6 +21,7 @@ import { useStockfish } from './game/useStockfish.js';
 import { buildCandidates } from './game/candidates.js';
 import { useBoardSessions } from './boards/useBoardSessions.js';
 import { START_FEN } from './boards/boardStorage.js';
+import { runMockDemo } from './boards/mockDemo.js';
 import { useTheme } from './useTheme.js';
 import { PlayIcon, PauseIcon, SunIcon, MoonIcon } from './components/Icons.js';
 import { APP_VERSION } from './version.js';
@@ -215,6 +217,23 @@ export function App() {
       />
 
       <section className="controls">
+        {activeId === 'mock' && (
+          <button
+            type="button"
+            disabled={status !== 'connected'}
+            title="Reset the Mock game and play 1.e4 e5 2.Nf3 without hardware"
+            onClick={() => {
+              const adapter = adapterRef.current;
+              if (!(adapter instanceof MockAdapter)) return;
+              updateConfig(activeId, { botEnabled: false });
+              void runMockDemo(adapter, () => game.reset()).catch((e: Error) =>
+                append(`demo: ${e.message}`, 'error'),
+              );
+            }}
+          >
+            Run demo
+          </button>
+        )}
         <label>
           <input
             type="checkbox"

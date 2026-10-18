@@ -41,15 +41,21 @@ pnpm dev                # build the lib, then launch the web test app
 
 Then open **http://localhost:5180** in Chrome or Edge.
 
+For reusable application contracts and a hardware-free integration example, see
+[API.md](packages/chess-board-link/API.md). The [REA analysis](docs/chessconnect-analysis.md)
+records ChessConnect 5.9.1 provenance, architecture, reproduction and coverage limits.
+
 > ⚠️ Web Bluetooth / Web Serial only work in a **Chromium** browser over
 > **https or localhost**, and the connect button must be clicked by you (browser
 > security requires a user gesture).
 
 ### No hardware? Use the Mock board
 
-In the app, pick **“Mock board (no hardware)”**, click **Connect**, then
-**Run demo** — it plays `1.e4 e5 2.Nf3` so you can see the board and event log
-update without any physical board.
+In the app, use **+ add board → Mock board (no hardware)**, click **Connect**,
+then **Run demo** — it resets the Mock game, stops bot play and applies
+`1.e4 e5 2.Nf3` through adapter events. The board, FEN, move list and event log
+update without hardware or Stockfish. You can run it again; it is disabled
+while disconnected.
 
 ## Scripts
 
@@ -60,6 +66,7 @@ update without any physical board.
 | `pnpm build` | Build the library (ESM + types via tsup) |
 | `pnpm build:app` | Build the web test app for production |
 | `pnpm test` | Run the library unit tests (Vitest) |
+| `pnpm --filter @chess-board-link/web-test test` | Run app tests, including the Mock connection/game flow |
 | `pnpm typecheck` | Typecheck the library and the app |
 | `pnpm preview` | Preview the production app build |
 

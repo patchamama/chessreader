@@ -21,6 +21,12 @@ useful core in the open, on top of browser-native `navigator.bluetooth` and
 `navigator.serial`, with a clean adapter architecture so new boards are easy to
 add.
 
+## Application API
+
+See [API.md](API.md) for the existing TypeScript/ESM contract, a complete Mock
+integration, events, lifecycle, validation responsibilities and online-platform
+limits. This is a library API, not a new HTTP service.
+
 ## Architecture
 
 ```
