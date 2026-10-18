@@ -15,14 +15,15 @@ export const CHESSUP_WRITE_UUID = '6e400002-b5a3-f393-e0a9-e50e24dcca9e';
 export const CHESSUP_NOTIFY_UUID = '6e400003-b5a3-f393-e0a9-e50e24dcca9e';
 export const CHESSUP_NAME_PREFIX = 'ChessUp';
 
-/** ACK the host writes after receiving a move (parity-encoded by the adapter). */
+/** Raw ACK the host writes after receiving a move. */
 export const CHESSUP_ACK = new Uint8Array([33]);
 
 /**
  * ChessUp BLE parity encoding. Every byte sent to the board over Bluetooth is
  * passed through this (the extension's `computeXParity` / `addParityBit`):
  * set bit 7, then for each of the low 7 bits that is set, flip bit 7. The
- * result is an even-parity byte the board expects.
+ * result matches that extension helper. The ChessUp BLE adapter does NOT use
+ * this encoding: its hardware-verified writes are raw bytes.
  */
 export function addParityBit(byte: number): number {
   let e = byte | 0x80;
@@ -44,8 +45,8 @@ export function applyParity(bytes: Uint8Array): Uint8Array {
  * byte `7 - rank` has bit `1 << file` set for each lit square (rank/file 0..7,
  * white's first rank = 0). Mirrors the extension's `encodeLedStateSimple`.
  *
- * Note: the returned bytes are the raw payload; parity is applied by the
- * adapter's writer (every ChessUp BLE write is parity-encoded).
+ * The adapter sends these bytes unchanged. This legacy bitmap path is separate
+ * from the Android lesson live-light message; it has no color information.
  */
 export function encodeChessUpLeds(leds: LedState[]): Uint8Array {
   const out = new Uint8Array(8);
@@ -62,11 +63,11 @@ export function encodeChessUpLeds(leds: LedState[]): Uint8Array {
 /**
  * ChessUp protocol (verified against ChessConnect v5.9.1, which is what shipping
  * boards run). Messages are **not** bit-7 framed: the first byte is the opcode
- * directly, followed by its data. Outgoing BLE bytes are parity-encoded
- * ({@link applyParity}); incoming bytes are not.
+ * directly, followed by its data. Both directions use raw bytes. The exported
+ * parity helpers are retained for compatibility but are not part of this path.
  */
 
-/** Outgoing opcodes (raw; parity is applied by the adapter's writer). */
+/** Outgoing raw opcodes. */
 export const ChessUpCommand = {
   RESET: 100, // 0x64 — reset the board (startGame step 1)
   SEND_FEN: 102, // 0x66 — [102, len, ...fenBytes]; board replies opcode 177
@@ -75,6 +76,31 @@ export const ChessUpCommand = {
   ACK: 33, // 0x21 — acknowledge a received move
   POLL: 33, // 0x21 — poll the board for a pending move (same byte as ACK)
 } as const;
+
+/**
+ * Move guidance recovered from Android 3.1.21 va.i.a / pa.c and a.a.t.
+ * This is a coordinate command, not a physical completion or promotion report.
+ */
+export function encodeChessUpMove(move: string): Uint8Array {
+  if (!/^[a-h][1-8][a-h][1-8]$/.test(move) || move.slice(0, 2) === move.slice(2)) {
+    throw new Error('Expected distinct lowercase source and target squares (for example e2e4)');
+  }
+  const index = (offset: number) =>
+    (Number(move[offset + 1]) - 1) * 8 + move.charCodeAt(offset) - 97;
+  return Uint8Array.from([ChessUpCommand.SEND_MOVE, index(0), index(2)]);
+}
+
+/**
+ * Pure framing recovered from Android va.h.a: [0x8D, ...opaque lesson bytes].
+ * Does not encode colors, validate board modes/MTU, or send to a board. The
+ * payload format and palette must be established separately before transmission.
+ */
+export function frameChessUpLiveLights(payload: Uint8Array): Uint8Array {
+  const framed = new Uint8Array(payload.length + 1);
+  framed[0] = 0x8d;
+  framed.set(payload, 1);
+  return framed;
+}
 
 /** Inbound opcodes (the raw first byte of a notification). */
 export const ChessUpInbound = {

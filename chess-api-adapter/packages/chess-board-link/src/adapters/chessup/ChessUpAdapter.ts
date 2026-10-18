@@ -14,6 +14,7 @@ import {
   ChessUpInbound,
   encodeChessUpFen,
   encodeChessUpLeds,
+  encodeChessUpMove,
   parseChessUpMove,
 } from './protocol.js';
 
@@ -24,7 +25,7 @@ const FULL_START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1
  *
  * Protocol verified against ChessConnect **v5.9.1** (what shipping boards run).
  * Messages are NOT bit-7 framed: the first byte is the opcode directly. Outgoing
- * BLE bytes are parity-encoded; incoming bytes are not.
+ * BLE bytes and incoming bytes are both raw (no parity).
  *
  * Connect (the extension's `startGame`):
  *   1. RESET `[100]`
@@ -122,10 +123,21 @@ export class ChessUpAdapter extends BaseBoardAdapter {
 
   /**
    * Light squares on the board (8-byte LED bitmap, `encodeLedStateSimple`),
-   * parity-encoded like every ChessUp BLE write. Targets non-RGB ChessUp 1.
+   * sent raw like every ChessUp BLE write. Targets non-RGB ChessUp 1.
    */
   async setLeds(leds: LedState[]): Promise<void> {
     await this.write(encodeChessUpLeds(leds));
+  }
+
+  /**
+   * Guide one move using the Android app's [0x99, from, to] command. Pass four
+   * lowercase coordinate characters; promotions require a separate protocol and
+   * are deliberately rejected. Does not advance the tracked game or emit a move:
+   * only a physical board report establishes completion. Await each guidance
+   * write; callers own replay pacing. Transport fulfillment is not a board ACK.
+   */
+  async sendMove(move: string): Promise<void> {
+    await this.write(encodeChessUpMove(move));
   }
 
   /** Send `[command, ...data]` (raw opcode, no framing). */

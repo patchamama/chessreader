@@ -66,6 +66,12 @@ SENSEROBOT=12, PHANTOM=13, GOCHESS=14, MANYACYNUS=15
   `sendMoveToBoard` = `[153, fieldToIndex(from), fieldToIndex(to)]`;
   `fieldToIndex(e){return e.row*8+e.col}`.
 
+### Android 3.1.21 cross-check
+
+Static analysis of `com.bryghtlabs.chessup` 3.1.21 confirms the `0x99` coordinate move constructor (`a1=0`, `h8=63`) and existing `0x66` FEN serialization. `ChessUpAdapter.sendMove` now exposes opt-in guidance without advancing the local game. The app also has an opaque `0x8D` lesson-light constructor; `ChessUpProtocol.frameChessUpLiveLights` exposes framing only, **not RGB control or transmission**. Do not confuse this with the bitmap/RGB formats above or the separate `0x65` touch-lesson palette.
+
+See [Android evidence and failures](../../docs/chessup-android-analysis.md) and [integration/validation examples](../../docs/chessup-android-integration.md). This run did not repeat hardware verification, recover a complete physical-position decoder, or validate automatic replay completion.
+
 ## ✅ Chessnut Air / Pro (BLE)
 
 - Service `1b7e8262-…`, notify(board) `1b7e8273-…`, write `1b7e8272-…`, confirm

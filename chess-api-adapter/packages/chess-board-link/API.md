@@ -58,6 +58,12 @@ Evidence: [`BoardAdapter.ts`](src/core/BoardAdapter.ts) (`BoardAdapter`, `BaseBo
 
 `BoardState` is 64 FEN-letter pieces or `null`, indexed **a8..h1**. UCI uses `e2e4`, `e7e8q`, king-destination castling. SAN is optional. `fenToBoard(fen)` reads only piece placement; `boardToFen(state)` returns only placement, **not a full FEN**. `detectMove(before,after,{beforeFen?})` returns a move or null; without `beforeFen`, detection is best-effort, not legality validation. See [`boardState.ts`](src/core/boardState.ts) and [`moveDetection.ts`](src/core/moveDetection.ts).
 
+## ChessUp Android-backed guidance
+
+`ChessUpAdapter.sendMove(move: string): Promise<void>` sends one coordinate-guidance packet recovered from Android 3.1.21, for example `await board.sendMove('e7e5')`. It is ChessUp-specific, not a member of the generic `BoardAdapter`. It does not advance the game or assert physical completion. Pass exactly four lowercase coordinate characters; promotions, malformed input and same-square moves reject before I/O. Callers own legality and replay pacing.
+
+`ChessUpProtocol.encodeChessUpMove(move)` exposes the same validated packet constructor. `ChessUpProtocol.frameChessUpLiveLights(payload)` only prefixes opaque lesson bytes with `0x8D`; it does not encode RGB or transmit anything. Existing `setLeds` and tracked-state behavior are unchanged. See [the integration guide](../../docs/chessup-android-integration.md) for examples, errors and limitations, and [the analysis record](../../docs/chessup-android-analysis.md) for provenance and partial-decompilation diagnostics.
+
 ## Discover boards and extend the library
 
 `createDefaultRegistry()` returns registrations for `chessnut`, `dgt`, `chessup`, `ichessone`, `mock`. `list()` supplies picker metadata; `get(id)` can return undefined; `create(id)` returns a fresh adapter or throws `unknown board "<id>"`. Reuse an instance per connection and avoid duplicate listeners. `register(registration)` rejects duplicate IDs. Evidence: [`BoardRegistry.ts`](src/core/BoardRegistry.ts).
