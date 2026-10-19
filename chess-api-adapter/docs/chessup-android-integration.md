@@ -62,4 +62,6 @@ Raw logs and one-off analysis/differential tooling are retained under ignored `t
 
 ## Next evidence needed
 
+For the owner's ChessUp 2 and Android phone, follow the [official-app HCI capture preparation guide](chessup2-android-capture.md). No capture has started; phone connection and manual HCI setup are still required.
+
 Use a board-model/firmware-specific capture that pairs an official-app action with actual BLE writes and notifications: one named color on a known square, one guided move followed by physical completion, and one position request after moving a piece outside a legal turn. This needs a real board or an existing authorized capture; an emulator alone does not prove physical Bluetooth behavior. Do not collect account tokens or run firmware-update commands.
