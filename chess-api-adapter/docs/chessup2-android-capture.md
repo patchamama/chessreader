@@ -4,11 +4,14 @@ Use Android's Bluetooth HCI snoop log to observe the **official phone app ↔ Ch
 
 ## Current readiness
 
-- Board model: ChessUp 2, reported by the owner. Exact firmware number still needed; “latest” is not a reproducible version.
+- Board model: ChessUp 2, owner report; exact firmware subsequently reported as Main 5.1.9 / Touch 0.1.1 / BB 1.1.0.
 - Host ADB: 1.0.41, platform-tools 35.0.2; installed and runnable on macOS arm64.
-- Last `adb devices -l`: exit 0, no connected devices.
-- No phone settings changed, app installed, pairing started or capture collected by the agent.
-- A local, explicitly not-started metadata template is at `temp/chessup-android/capture-preparation/session-template.json` (ignored by Git).
+- Latest owner-assisted readiness check: ADB exit 0, Galaxy A70 (`SM-A705FN`) connected and authorized alongside an emulator. Commands explicitly select the physical phone.
+- Phone Android 11 / API 30; installed official app declares version 3.1.21 / code 123.
+- The owner found/enabled HCI logging and restarted Bluetooth. Empty/null generic AOSP logging settings did not reflect usable recording: the explicitly consented report contained a complete-format BTSNOOP file.
+- The agent opened Developer options but did not toggle settings or install/modify the app. The owner connected the original app and played a short AI-game sequence; the agent collected one specifically authorized local bugreport and extracted only its Bluetooth member.
+- [First capture evidence and limitations](chessup2-hci-observations.md): `99 34 2c` guidance and matching move reports observed; RGB/physical-position-query semantics not established.
+- The ignored blank template remains at `temp/chessup-android/capture-preparation/session-template.json`; `galaxy-a70-readiness.json` is the earlier preparation snapshot, not the capture. Actual session evidence/integrity metadata lives under ignored `temp/chessup-android/captures/a70-20261019T125016Z/`.
 
 ## 1. Connect the phone, not the board, by USB
 
@@ -54,7 +57,7 @@ For colors, repeat one variable at a time only if the app exposes a safe way to 
 
 ## 4. Retrieve only the required evidence
 
-AOSP says most modern devices store HCI logs under `/data/misc/bluetooth/logs`. That directory is often inaccessible to a normal adb shell. OEM locations and retention differ: **do not assume an `adb pull` recipe works and do not escalate to root when it does not**.
+AOSP says most modern devices store HCI logs under `/data/misc/bluetooth/logs`. That directory is often inaccessible to a normal adb shell. This Samsung's consented report instead contained `FS/data/log/bt/btsnoop_hci.log`. OEM locations and retention differ: **do not assume an `adb pull` recipe works and do not escalate to root when it does not**.
 
 Preferred retrieval order:
 

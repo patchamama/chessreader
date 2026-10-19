@@ -56,12 +56,14 @@ The existing handshake, polling, ACK, FEN serialization, parity helper exports a
 - Isolated staged library: 53 tests in 8 files pass without those unrelated uncommitted changes. New tests depend only on the canonical I/O/state interface, so the integration commit stands alone.
 - Library TypeScript check: exit 0 in both working and isolated staged trees; library production build exits 0.
 - Differential check: pre-change committed protocol and changed protocol ran in an isolated scratch directory; existing exported functions/constants produced identical stdout, stderr and exit code. The committed tests never read Git history.
-- Hardware, native color interpretation, physical-position scans and authenticated services: **not run**. Prior hardware claims in older protocol notes were not repeated.
+- The original static/integration checks did **not** run hardware, native color interpretation, physical-position scans or authenticated services. A subsequent original-app capture on ChessUp 2 provides the bounded hardware evidence described below; it does not replace those missing semantic checks.
 
 Raw logs and one-off analysis/differential tooling are retained under ignored `temp/chessup-android/analysis/`. No proprietary decompiled app source is included in the library.
 
 ## Next evidence needed
 
-For the owner's ChessUp 2 and Android phone, follow the [official-app HCI capture preparation guide](chessup2-android-capture.md). No capture has started; phone connection and manual HCI setup are still required.
+The [first official-app HCI observation](chessup2-hci-observations.md) captured `99 34 2c` for AI guidance `e7e6` and board move reports parsed by the existing library as `e2e4` / `e7e6`. It used the owner's ChessUp 2 (Main 5.1.9 / Touch 0.1.1 / BB 1.1.0), Galaxy A70 and original app 3.1.21. No APK modification was needed. Colors and arbitrary physical-position reads remain unproven; no `0x8D` write occurred in that session.
+
+For another controlled session, follow the [official-app HCI capture guide](chessup2-android-capture.md), including its privacy and cleanup rules. The authorization to collect one full bugreport does not authorize additional full reports.
 
 Use a board-model/firmware-specific capture that pairs an official-app action with actual BLE writes and notifications: one named color on a known square, one guided move followed by physical completion, and one position request after moving a piece outside a legal turn. This needs a real board or an existing authorized capture; an emulator alone does not prove physical Bluetooth behavior. Do not collect account tokens or run firmware-update commands.
