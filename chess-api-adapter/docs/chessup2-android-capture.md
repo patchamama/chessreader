@@ -9,8 +9,8 @@ Use Android's Bluetooth HCI snoop log to observe the **official phone app ↔ Ch
 - Latest owner-assisted readiness check: ADB exit 0, Galaxy A70 (`SM-A705FN`) connected and authorized alongside an emulator. Commands explicitly select the physical phone.
 - Phone Android 11 / API 30; installed official app declares version 3.1.21 / code 123.
 - The owner found/enabled HCI logging and restarted Bluetooth. Empty/null generic AOSP logging settings did not reflect usable recording: the explicitly consented report contained a complete-format BTSNOOP file.
-- The agent opened Developer options but did not toggle settings or install/modify the app. The owner connected the original app and played a short AI-game sequence; the agent collected one specifically authorized local bugreport and extracted only its Bluetooth member.
-- [First capture evidence and limitations](chessup2-hci-observations.md): `99 34 2c` guidance and matching move reports observed; RGB/physical-position-query semantics not established.
+- The agent opened Developer options but did not toggle settings or install/modify the app. The owner used the original app for an AI-game sequence and an Opera lesson; two separately authorized local bugreports were collected, with only their Bluetooth members extracted/analyzed.
+- [First capture evidence and limitations](chessup2-hci-observations.md): `99 34 2c` guidance and matching move reports observed. [Learning-session follow-up](chessup2-learning-hci.md): `8B` lesson-mode exchange, `99` guidance, board reports, and three zero-filled `8D` frames; no arbitrary RGB or full physical-position-query API established.
 - The ignored blank template remains at `temp/chessup-android/capture-preparation/session-template.json`; `galaxy-a70-readiness.json` is the earlier preparation snapshot, not the capture. Actual session evidence/integrity metadata lives under ignored `temp/chessup-android/captures/a70-20261019T125016Z/`.
 
 ## 1. Connect the phone, not the board, by USB
