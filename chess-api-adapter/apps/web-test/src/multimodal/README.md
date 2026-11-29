@@ -1,6 +1,6 @@
 # Inspect a private multimodal analysis entry
 
-Open `/multimodal.html` on the local web-test Vite server. This standalone page retains camera motion snapshots, audio, native-backend transcripts and original Bluetooth observations under an analysis entry. Existing play/lab pages are unchanged. The parent integration owns Vite routing/proxy and backend startup; `/api/multimodal` must reach the local API on port 5190.
+Use the opt-in configuration `pnpm --filter @chess-board-link/web-test exec vite --config vite.multimodal.config.ts` and open `/multimodal.html`. Start the API separately; see the [integrated local guide](../../../../docs/multimodal-board-lab.md). This standalone page retains camera motion snapshots, audio, native-backend transcripts and original Bluetooth observations under an analysis entry. Existing play/lab pages are unchanged. The parent integration owns Vite routing/proxy and backend startup; `/api/multimodal` must reach the local API on port 5190.
 
 ## Quick path
 
@@ -9,7 +9,7 @@ Open `/multimodal.html` on the local web-test Vite server. This standalone page 
 3. List browser-offered devices. If IDs/labels are hidden, the separate permission buttons explicitly request brief default-source activation, immediately stop its tracks without retaining media, and refresh the list. Select the actual camera/microphone before capture. An iPhone is selectable only if the OS/browser offers it as a webcam.
 4. Start camera preview and verify the live image. Start motion separately to retain its baseline; stop/restart motion to change threshold/sampling interval. Inspect saved images and metrics below the controls.
 5. Explicitly record a selected microphone and stop to retain its original audio, or import an audio file. Use **Transcribe retained audio on backend**; choose `es`, `en` or `auto`. Missing native tools/model must fail visibly, never return invented text.
-6. Import an existing recording-v1 Bluetooth JSON, or retain unsupported phone/raw-HCI logs through the opaque import. Filter retained events by source and original text (direction, bytes or dates). Download originals when needed.
+6. Import an existing recording-v1 JSON or the previously extracted filtered ChessUp UART array, or retain unsupported phone/raw-HCI logs through the opaque import. Files are sent as original bytes, never browser parse/stringified; large microsecond timestamps stay exact. Filter retained events by source and original text (direction, bytes or dates). Download originals when needed.
 
 ## What the evidence means
 
@@ -23,7 +23,7 @@ Open `/multimodal.html` on the local web-test Vite server. This standalone page 
 | Browser times | Wall-clock source occurrence plus monotonic `performance.now()` relative to the browser time origin; a random browser-session clock domain prevents accidental cross-session alignment |
 | Imported media | Absolute capture time remains unknown. File modification date is not treated as capture date |
 | Server receipt | Separate from source occurrence/capture; never used as a replacement capture date |
-| BLE events | Original backend-preserved recording observations, sent/received bytes/dates shown in details; transport settlement is not firmware success |
+| BLE events | Original recording-v1 or filtered-UART observations, sent/received bytes/dates shown in details; transport settlement is not firmware success |
 | Unknown clock/HCI | No guessed clock offsets or invented decoding; unrelated clocks are grouped and explicitly not aligned |
 
 ## Privacy, cleanup and save failures

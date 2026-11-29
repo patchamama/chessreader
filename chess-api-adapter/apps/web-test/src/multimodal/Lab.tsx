@@ -90,9 +90,8 @@ export function Lab({ api = defaultApi }: { api?: LabApi }) {
     if (!file || !entryId) return;
     if (file.size > 64 * 1024 * 1024) throw new Error('Bluetooth JSON exceeds 64 MiB');
     const id = entryId;
-    // Do not decode HCI or normalize dates here: the backend accepts evidenced recording v1 only.
-    const observations: unknown = JSON.parse(await file.text());
-    await api.bluetooth(id, observations);
+    // Preserve original bytes: parsing here can round 64-bit HCI timestamps.
+    await api.bluetoothFile(id, file);
     await refresh(id);
   };
   return <main>
@@ -121,9 +120,9 @@ export function Lab({ api = defaultApi }: { api?: LabApi }) {
     <CapturePanel entryId={entryId} now={now} retain={retain} event={persistEvent} fail={fail} lock={setActive} />
     <section><h2>Explicit private file imports</h2>
       <label>Audio file (original capture time unknown) <input type="file" accept="audio/*" disabled={!entryId || !!working} onChange={e => { importFile(e.target.files?.[0], 'audio'); e.target.value = ''; }} /></label>
-      <label>Existing recording v1 Bluetooth JSON <input type="file" accept=".json,application/json" disabled={!entryId || !!working} onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; void run(() => importBluetooth(file)); }} /></label>
+      <label>Recording v1 / filtered ChessUp UART JSON <input type="file" accept=".json,application/json" disabled={!entryId || !!working} onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; void run(() => importBluetooth(file)); }} /></label>
       <label>Opaque phone / raw HCI log (no decoding) <input type="file" disabled={!entryId || !!working} onChange={e => { importFile(e.target.files?.[0], 'phone-log'); e.target.value = ''; }} /></label>
-      <p>Unsupported Bluetooth JSON? Keep the original via opaque phone-log import. No source clock offset or source capture date is invented.</p>
+      <p>Supports recording v1 and the previously extracted filtered UART array, not arbitrary raw HCI. Big timestamps stay exact decimal strings; HCI clocks remain uncorrected. Unsupported formats can be retained through opaque phone-log import.</p>
     </section>
     {!!saves.length && <section><h2>Local artifacts awaiting complete backend save</h2>
       <p>Do not close this page before save succeeds. Failed items remain here for download/retry; local memory is not durable storage.</p>

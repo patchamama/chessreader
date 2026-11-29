@@ -37,6 +37,9 @@ export function EntryView({ api, entry, transcribe, transcript }: {
   const [language, setLanguage] = useState<'auto' | 'es' | 'en'>('auto');
   const [filter, setFilter] = useState('all');
   const [observationFilter, setObservationFilter] = useState('');
+  const retainedTranscript = entry.events.filter(event => event.source === 'transcript' && event.kind === 'transcription').at(-1)?.details;
+  const displayedTranscript = transcript ?? retainedTranscript;
+  const transcriptText = typeof displayedTranscript?.text === 'string' ? displayedTranscript.text : null;
   const groups = new Map<string, LabEvent[]>();
   for (const event of entry.events) {
     if (filter !== 'all' && event.source !== filter) continue;
@@ -58,11 +61,15 @@ export function EntryView({ api, entry, transcribe, transcript }: {
         <p>Original capture: {asset.capturedAt ?? 'unknown'} ({asset.clockDomain || 'unknown'}). Separate receipt: {asset.receivedAt}</p>
         {asset.kind === 'motion' && <img loading="lazy" src={url} alt="Retained motion snapshot" />}
         {asset.kind === 'audio' && <><audio controls src={url} /><button onClick={() => transcribe(asset.id, language)}>Transcribe retained audio on backend</button></>}
-        {asset.kind === 'phone-log' && <p>Opaque original phone/HCI log; no decoder or successful command inference claimed.</p>}
+        {asset.kind === 'phone-log' && <p>{asset.parser === 'chess-board-recording-v1'
+          ? 'Recording v1 observations retained; original timestamps and bytes preserved. Not a radio/HCI decoder.'
+          : asset.parser === 'chessup-filtered-uart-v1'
+            ? 'Filtered ChessUp UART observations retained; exact microsecond timestamps, uncorrected HCI clock. Not a raw HCI decoder.'
+            : 'Opaque original phone/HCI log; no decoder or successful command inference claimed.'}</p>}
         <a href={url} download>Download original {asset.id}</a>
       </article>;
     })}
-    {transcript && <section><h3>Backend transcript (annotation, not move proof)</h3><p>{transcript.text}</p><pre>{JSON.stringify(transcript, null, 2)}</pre></section>}
+    {transcriptText !== null && <section><h3>Backend transcript (annotation, not move proof)</h3><p>{transcriptText}</p><pre>{JSON.stringify(displayedTranscript, null, 2)}</pre></section>}
     <h3>Source observations and separate receipts</h3>
     <p>Append order within groups only. Unknown clocks, phone dates and server receipts are not causally aligned. Bluetooth details retain original sent/received direction, bytes and dates; transport settlement is not firmware success.</p>
     <label>Filter source <select value={filter} onChange={e => setFilter(e.target.value)}>

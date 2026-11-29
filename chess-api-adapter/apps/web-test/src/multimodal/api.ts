@@ -11,9 +11,11 @@ export interface LabEvent extends SourceTime {
   uncertaintyMs?: number | null;
   details: Record<string, unknown>;
 }
+export type UploadKind = 'audio' | 'motion' | 'phone-log';
 export interface Asset {
   id: string;
-  kind: 'audio' | 'motion' | 'phone-log';
+  kind: UploadKind | 'transcript';
+  parser?: string;
   mimeType: string;
   size: number;
   receivedAt: string;
@@ -55,10 +57,15 @@ export class LabApi {
   event(id: string, event: LabEvent) { return this.post<LabEvent>(`/entries/${encodeURIComponent(id)}/events`, event); }
   phone(entryId?: string) { return this.post<PhoneStatus>('/diagnostics/phone', entryId ? { entryId } : {}); }
   bluetooth(id: string, observations: unknown) { return this.post<unknown>(`/entries/${encodeURIComponent(id)}/bluetooth`, observations); }
+  bluetoothFile(id: string, file: Blob) {
+    return this.call<unknown>(`/entries/${encodeURIComponent(id)}/bluetooth`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: file,
+    });
+  }
   transcribe(id: string, assetId: string, language: 'es' | 'en' | 'auto') {
     return this.post<Transcript>(`/entries/${encodeURIComponent(id)}/transcriptions`, { assetId, language });
   }
-  upload(id: string, blob: Blob, kind: Asset['kind'], time: SourceTime, name?: string) {
+  upload(id: string, blob: Blob, kind: UploadKind, time: SourceTime, name?: string) {
     const query = new URLSearchParams({ kind, clockDomain: time.clockDomain });
     if (time.occurredAt) query.set('capturedAt', time.occurredAt);
     const headers: Record<string, string> = { 'Content-Type': blob.type || 'application/octet-stream' };

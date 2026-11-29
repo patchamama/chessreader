@@ -1,4 +1,5 @@
 import { constants } from 'node:fs';
+import { filteredUART } from './filtered-uart.mjs';
 import { mkdir, lstat, open, readdir } from 'node:fs/promises';
 import { resolve, parse, join, relative, sep } from 'node:path';
 import { randomUUID, createHash } from 'node:crypto';
@@ -153,6 +154,16 @@ export class Store {
   }
   async importRecording(entryId, value, bytes) {
     id(entryId);
+    if (Array.isArray(value)) {
+      const frames = filteredUART(bytes);
+      const clockDomain = `hci-uncorrected:${createHash('sha256').update(bytes).digest('hex')}`;
+      const asset = this.makeAsset({ kind: 'phone-log', mimeType: 'application/json', capturedAt: null, clockDomain }, bytes);
+      asset.metadata.parser = 'chessup-filtered-uart-v1';
+      const events = frames.map(observation => this.makeEvent({ source: 'bluetooth', kind: 'filtered-uart',
+        occurredAt: observation.occurredAt, clockDomain, details: { ...observation, assetId: asset.metadata.id } }));
+      await this.commit(entryId, { assets: [asset], events });
+      return { asset: asset.metadata, imported: events.length };
+    }
     const recording = recordingInput(value);
     const asset = this.makeAsset({ kind: 'phone-log', mimeType: 'application/json', capturedAt: recording.startedAt,
       clockDomain: `recording:${recording.runId}` }, bytes);

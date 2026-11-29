@@ -2,6 +2,10 @@
 
 This tool keeps experimental board media and Bluetooth observations on your Mac, grouped by an analysis entry. It does not connect to the board or collect full phone bugreports.
 
+## Start the web laboratory
+
+See the [integrated guide](../../docs/multimodal-board-lab.md) for the two local processes and **http://127.0.0.1:5180/multimodal.html**. Use the opt-in `vite.multimodal.config.ts`; the default play app's scripts/config remain unchanged. No hardware starts automatically.
+
 ## Native transcription on Apple Silicon
 
 ```bash

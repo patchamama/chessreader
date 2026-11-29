@@ -32,7 +32,7 @@ All paths below are relative to `/api/multimodal`. Errors are JSON `{"error":"re
 | POST `/entries/:id/events` | JSON event below | 201 saved event including server `id` and `receivedAt` |
 | POST `/entries/:id/assets?kind=…` | Raw bytes, Content-Type, optional `x-original-name` | 201 asset metadata |
 | GET `/entries/:id/assets/:assetId` | Server UUIDs | 200 immutable original bytes |
-| POST `/entries/:id/bluetooth` | Complete recording-v1 JSON | 201 `{asset,imported}` |
+| POST `/entries/:id/bluetooth` | Complete recording-v1 JSON or evidenced filtered UART array | 201 `{asset,imported}` |
 | POST `/entries/:id/transcriptions` | JSON `{assetId,language:"es"|"en"|"auto"}` | 201 transcript below |
 | POST `/diagnostics/phone` | JSON `{entryId?:UUID}` | 200 `{available,devices,checkedAt,error?}` |
 
@@ -64,9 +64,11 @@ The raw upload route accepts `kind=audio|motion|phone-log`, optional `capturedAt
 
 Uploads must be nonempty, at most **64 MiB**, and finish within **15 seconds**. Media magic bytes must match the claimed type; this is not full codec validation. FFmpeg failures remain visible. Phone logs, including binary HCI logs or unsupported filtered JSON, are retained as opaque originals with `parser:"unsupported"`. No decoded traffic, sensor state or clock alignment is invented. Imported HTML/SVG is not an allowed media type. Downloads are attachment-only, no-store and nosniff, with a restrictive CSP.
 
-### Recording v1 and timelines
+### Recording v1, filtered UART and timelines
 
 The import route validates the existing `chess-board-recording` v1 envelope, source/kind/phase sets, increasing sequence, source dates, direction and complete integer byte arrays, matching the existing recorder's validation meaning. Shared recorder helpers are unchanged. The exact received JSON bytes (including whitespace) are retained. Each observation becomes a Bluetooth event with the unchanged observation and coverage in details; its clock domain is `recording:<runId>`.
+
+The same import endpoint accepts the previously extracted filtered ChessUp UART array (not raw binary HCI). Its strict fields are `handle,epoch,direction,snoop_timestamp,record_index,after_prior_file,ATT_opcode,attribute_handle,value`. The parser validates directions/ATT pairing, increasing record indices, handles, nonempty hex values and timestamp bounds before one atomic append. Original JSON bytes are retained with parser `chessup-filtered-uart-v1`; original btsnoop and Unix microseconds stay decimal strings so numbers beyond 2^53 are never rounded. ISO display converts only the btsnoop epoch, at millisecond precision, in a file-specific `hci-uncorrected` domain. No OEM/timezone correction or full HCI decoding is applied. Unsupported raw logs still use opaque retention.
 
 Source timestamps and receipt timestamps remain separate. Events are returned in **receipt append order, not causal or cross-device chronological order**. Phone clock probes are observations only. There is no inferred HCI offset, no synthesized capture date, and no claim that fulfillment proves firmware acceptance. Speech is an annotation, not a BLE opcode or completed move.
 
