@@ -86,7 +86,21 @@ export function boardSvg(fen: string, size = 320, options: BoardSvgOptions = {})
     ? `<defs><pattern id="${hatchId}" patternUnits="userSpaceOnUse" width="${gap}" height="${gap}" patternTransform="rotate(45)"><rect width="${gap}" height="${gap}" fill="${PAPER}"/><line x1="0" y1="0" x2="0" y2="${gap}" stroke="${INK}" stroke-width="${Math.max(0.6, gap / 3)}"/></pattern></defs>`
     : ''
   const frame = book ? `<rect data-frame="1" x="0.5" y="0.5" width="${size - 1}" height="${size - 1}" fill="none" stroke="${INK}" stroke-width="1"/>` : ''
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}">${defs}${squares.join('')}${men.join('')}${frame}</svg>`
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}">${defs}${squares.join('')}${men.join('')}${frame}${turnMarker(fen, size)}</svg>`
+}
+
+/**
+ * Who is to move: a small disc in the bottom-right corner, white for White and
+ * black for Black, ringed in the opposite colour so it reads on any square.
+ * Nothing is drawn when the FEN has no side-to-move field.
+ */
+function turnMarker(fen: string, size: number): string {
+  const side = fen.split(' ')[1]
+  if (side !== 'w' && side !== 'b') return ''
+  const r = Math.max(3, size / 8 * 0.2)
+  const c = size - r - 1.5
+  const [fill, ring] = side === 'w' ? [PAPER, INK] : [INK, PAPER]
+  return `<circle data-turn="${side}" cx="${c}" cy="${c}" r="${r}" fill="${fill}" stroke="${ring}" stroke-width="${Math.max(1, r / 4)}"/>`
 }
 
 function square(r: number, f: number, cell: number, light: string, dark: string): string {

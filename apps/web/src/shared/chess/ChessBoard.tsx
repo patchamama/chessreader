@@ -35,6 +35,8 @@ interface ChessBoardProps {
   legalTargets?: string[]
   /** Force-hide coordinate labels regardless of the global setting (thumbnails). */
   hideLabels?: boolean
+  /** Draw a small disc in the bottom-right corner for the side to move (default: on for thumbnails). */
+  showTurn?: boolean
 }
 
 /** react-chessboard's arrow look, with our colour for the arrows the user draws. */
@@ -79,6 +81,7 @@ export default function ChessBoard({
   selectedSquare,
   legalTargets,
   hideLabels,
+  showTurn,
 }: ChessBoardProps) {
   const boardTheme = useSettingsStore((s) => s.boardTheme)
   const pieceTheme = useSettingsStore((s) => s.pieceTheme)
@@ -109,7 +112,10 @@ export default function ChessBoard({
     }
   }
 
-  return (
+  const side = fen.split(' ')[1]
+  const turn = (showTurn ?? !!hideLabels) && (side === 'w' || side === 'b') ? side : null
+
+  const board = (
     <Chessboard
       options={{
         position: fen,
@@ -134,5 +140,20 @@ export default function ChessBoard({
         ...(pieces ? { pieces } : {}),
       }}
     />
+  )
+  if (!turn) return board
+  // Who is to move: a small disc on the bottom-right corner, ringed in the opposite colour.
+  return (
+    <div className="relative">
+      {board}
+      <span
+        data-testid="turn-marker"
+        data-turn={turn}
+        title={turn === 'w' ? 'White to move' : 'Black to move'}
+        className={`pointer-events-none absolute bottom-0.5 right-0.5 h-2.5 w-2.5 rounded-full border ${
+          turn === 'w' ? 'border-black bg-white' : 'border-white bg-black'
+        }`}
+      />
+    </div>
   )
 }

@@ -64,3 +64,31 @@ describe('Book diagram style (S1)', () => {
     expect(svg).not.toContain('<pattern')
   })
 })
+
+describe('Side-to-move marker', () => {
+  const marker = (svg: string) => parse(svg).querySelector('circle[data-turn]')
+
+  it('draws a small circle in the bottom-right corner: white when White is to move', () => {
+    const m = marker(boardSvg('rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 1', 320))!
+    expect(m.getAttribute('data-turn')).toBe('w')
+    expect(m.getAttribute('fill')).toBe('#ffffff')
+    expect(Number(m.getAttribute('cx'))).toBeGreaterThan(280)
+    expect(Number(m.getAttribute('cy'))).toBeGreaterThan(280)
+    expect(Number(m.getAttribute('r'))).toBeLessThan(20)
+  })
+
+  it('is black when Black is to move', () => {
+    const m = marker(boardSvg(FEN, 320))!
+    expect(m.getAttribute('data-turn')).toBe('b')
+    expect(m.getAttribute('fill')).toBe('#000000')
+  })
+
+  it('is on the generated diagrams and the data-URL thumbnails too', () => {
+    expect(marker(generatedDiagramSvg(FEN))).not.toBeNull()
+    expect(decodeURIComponent(boardSvgDataUrl(FEN))).toContain('data-turn="b"')
+  })
+
+  it('is left out when the FEN does not say who moves', () => {
+    expect(marker(boardSvg('8/8/8/8/8/8/8/K6k', 320))).toBeNull()
+  })
+})
