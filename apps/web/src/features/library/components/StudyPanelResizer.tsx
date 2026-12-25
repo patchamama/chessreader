@@ -59,7 +59,7 @@ export function StudyPanelResizer() {
       onPointerUp={endDrag}
       onPointerCancel={endDrag}
       onDoubleClick={() => set({ studyPanelWidth: STUDY_PANEL_DEFAULT })}
-      className="group relative w-1.5 shrink-0 cursor-col-resize bg-slate-200 transition-colors hover:bg-amber-400"
+      className="group relative hidden w-1.5 shrink-0 cursor-col-resize bg-slate-200 lg:block transition-colors hover:bg-amber-400"
     >
       {/* Wider invisible hit-area for easier grabbing. */}
       <span className="absolute inset-y-0 -left-1.5 -right-1.5" />

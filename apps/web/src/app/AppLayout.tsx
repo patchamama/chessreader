@@ -31,6 +31,8 @@ export default function AppLayout() {
   const showNotesButton = isLocalhostHost() || user?.role === 'admin'
 
   const settings = useSettingsStore()
+  // The chosen margin, but never a big part of a small screen.
+  const sideMargin = `min(${settings.marginH}rem, 4vw)`
   // The reader fits the window: its panes scroll inside, the page itself never
   // grows past the window, so the status footer always stays at the bottom (S4).
   const { pathname } = useLocation()
@@ -61,16 +63,17 @@ export default function AppLayout() {
     >
       <header data-testid="banner" className="shrink-0 bg-slate-900 text-white shadow-md">
         <div
-          className={`mx-auto flex ${pageWidthClass(settings.pageWidth)} items-center gap-6 py-3`}
-          style={{ paddingLeft: `${settings.marginH}rem`, paddingRight: `${settings.marginH}rem` }}
+          className={`mx-auto flex ${pageWidthClass(settings.pageWidth)} flex-wrap items-center gap-x-3 gap-y-1 py-2 lg:flex-nowrap lg:gap-6 lg:py-3`}
+          style={{ paddingLeft: sideMargin, paddingRight: sideMargin }}
         >
           <Link
             to="/library"
-            className="flex items-center gap-2 text-lg font-bold tracking-tight"
+            className="mr-auto flex items-center gap-2 text-lg lg:mr-0 font-bold tracking-tight"
           >
             <span aria-hidden="true">♞</span> Chess Ebook
           </Link>
-          <nav className="flex flex-1 items-center gap-1" aria-label="Main">
+          {/* On small screens the menu is a row of its own that scrolls sideways. */}
+          <nav className="order-last flex w-full items-center gap-1 overflow-x-auto whitespace-nowrap lg:order-none lg:w-auto lg:flex-1 lg:overflow-visible lg:whitespace-normal" aria-label="Main">
             <NavLink to="/library" className={navLinkClass}>
               Library
             </NavLink>
@@ -154,7 +157,7 @@ export default function AppLayout() {
         className={fit
           ? `mx-auto flex min-h-0 w-full flex-1 flex-col ${pageWidthClass(settings.pageWidth)} [&>[data-keep-alive]:not([hidden])]:flex [&>[data-keep-alive]:not([hidden])]:min-h-0 [&>[data-keep-alive]:not([hidden])]:flex-1 [&>[data-keep-alive]:not([hidden])]:flex-col`
           : `mx-auto ${pageWidthClass(settings.pageWidth)} py-8 ${settings.statusFooter ? 'pb-12' : ''}`}
-        style={{ paddingLeft: `${settings.marginH}rem`, paddingRight: `${settings.marginH}rem` }}
+        style={{ paddingLeft: sideMargin, paddingRight: sideMargin }}
       >
         <KeepAliveOutlet />
       </main>

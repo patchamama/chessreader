@@ -206,6 +206,7 @@ export default function BookReader({ bookId: bookIdProp }: { bookId?: number } =
   })
   // The table of contents: a left panel always shown on desktop unless collapsed,
   // a drawer on small screens. It stays open while navigating (S13).
+  const [showTools, setShowTools] = useState(false)
   const [showToc, setShowToc] = useState(() => {
     try {
       if (!window.matchMedia?.('(min-width: 1024px)').matches) return false
@@ -1226,7 +1227,7 @@ export default function BookReader({ bookId: bookIdProp }: { bookId?: number } =
       <style dangerouslySetInnerHTML={{ __html: epubCss + PENDING_SUGGESTION_CSS + GUIDE_CHIPS_CSS }} />
 
       {/* ── Sticky nav bar ── */}
-      <nav className="sticky top-0 z-30 flex shrink-0 flex-wrap items-center gap-2 border-b border-slate-200 bg-white/95 px-4 py-2 shadow-sm backdrop-blur">
+      <nav className="sticky top-0 z-30 flex shrink-0 flex-wrap items-center gap-2 border-b border-slate-200 bg-white/95 px-2 py-1.5 shadow-sm backdrop-blur lg:px-4 lg:py-2">
 
         <button
           onClick={() => goTo(currentChapter - 1)}
@@ -1267,7 +1268,7 @@ export default function BookReader({ bookId: bookIdProp }: { bookId?: number } =
           </svg>
         </button>
 
-        <span className="ml-2 flex min-w-0 max-w-[420px] items-baseline gap-1.5 truncate text-sm">
+        <span className="flex min-w-0 flex-1 basis-0 items-baseline gap-1.5 truncate text-sm lg:ml-2 lg:max-w-[420px] lg:flex-initial lg:basis-auto">
           {bookTitle && (
             <span data-testid="reader-book-title" className="truncate font-semibold text-slate-900" title={bookTitle}>
               {bookTitle}
@@ -1278,6 +1279,18 @@ export default function BookReader({ bookId: bookIdProp }: { bookId?: number } =
             {data ? formatChapterTitle(data.title, titleSeparator) : '…'}
           </span>
         </span>
+        {/* On small screens the tools wait behind a button: the text needs the room. */}
+        <button
+          type="button"
+          onClick={() => setShowTools((v) => !v)}
+          aria-expanded={showTools}
+          aria-label="Reader tools"
+          title="Reader tools"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 shadow-sm lg:hidden"
+        >
+          <span aria-hidden="true">⋯</span>
+        </button>
+        <div className={`${showTools ? 'flex' : 'hidden'} w-full flex-wrap items-center gap-2 lg:contents`}>
         <span className="ml-auto text-xs text-slate-400 shrink-0">
           {toc.length > 0 ? `${currentChapter} / ${maxChapter}` : ''}
         </span>
@@ -1395,10 +1408,12 @@ export default function BookReader({ bookId: bookIdProp }: { bookId?: number } =
             </span>
           </button>
         )}
+        </div>
       </nav>
 
       {/* ── Main content ── */}
-      <div className="relative flex flex-1 min-h-0">
+      {/* On small screens the board goes above the text: side by side the text had no room left. */}
+      <div className="relative flex min-h-0 flex-1 flex-col lg:flex-row">
 
         {/* Table of contents — left panel on desktop, drawer on small screens; stays open (S13). */}
         {showToc && toc.length > 0 && (
@@ -1422,7 +1437,7 @@ export default function BookReader({ bookId: bookIdProp }: { bookId?: number } =
         <main
           ref={mainRef}
           onScroll={onMainScroll}
-          className="flex-1 overflow-x-hidden overflow-y-auto px-6 py-8 min-w-0"
+          className="flex-1 overflow-x-hidden overflow-y-auto min-h-0 min-w-0 px-3 py-5 lg:px-6 lg:py-8"
         >
           {isLoading ? (
             <div role="status" className="flex justify-center p-16">
@@ -1476,9 +1491,9 @@ export default function BookReader({ bookId: bookIdProp }: { bookId?: number } =
             Width is user-resizable (px) via the handle; the board fills it. */}
         <aside
           data-study-pane
-          style={showStudy ? { width: studyPanelWidth } : undefined}
-          className={`shrink-0 flex flex-col gap-3 bg-white overflow-y-auto ${
-            showStudy ? 'px-4 py-5' : 'w-0 overflow-hidden px-0 py-0'
+          style={showStudy ? { '--study-width': `${studyPanelWidth}px` } as React.CSSProperties : undefined}
+          className={`isolate shrink-0 flex flex-col gap-3 bg-white overflow-y-auto ${
+            showStudy ? 'order-first max-h-[40dvh] w-full border-b border-slate-200 px-3 py-2 [&_[data-board-row]]:mx-auto [&_[data-board-row]]:max-w-[34dvh] lg:[&_[data-board-row]]:max-w-none lg:order-none lg:max-h-none lg:w-[var(--study-width)] lg:border-b-0 lg:py-5' : 'w-0 overflow-hidden px-0 py-0'
           }`}
         >
           {showStudy && (
@@ -1501,7 +1516,7 @@ export default function BookReader({ bookId: bookIdProp }: { bookId?: number } =
       </div>
 
       {/* ── Bottom prev/next ── */}
-      <footer className="flex items-center justify-between border-t border-slate-200 bg-white px-6 py-3 shrink-0">
+      <footer className="hidden items-center justify-between lg:flex border-t border-slate-200 bg-white px-6 py-3 shrink-0">
         <button
           onClick={() => goTo(currentChapter - 1)}
           disabled={currentChapter <= 1}

@@ -384,7 +384,7 @@ export function StudyBoard() {
       {/* Board + eval bar — layout depends on eval bar direction */}
       {!practiceActive && !showTrainer && (evalDirection === 'vertical' ? (
         <div className="flex flex-col gap-2">
-          <div className="flex items-stretch gap-1">
+          <div data-board-row className="flex w-full items-stretch gap-1">
             <EvalBar fen={fen} direction="vertical" score={evalBarScore} />
             <div className="flex-1">{boardWrapper}</div>
           </div>
@@ -393,8 +393,10 @@ export function StudyBoard() {
         </div>
       ) : (
         <div className="flex flex-col gap-2">
-          {boardWrapper}
-          <EvalBar fen={fen} direction="horizontal" score={evalBarScore} />
+          <div data-board-row className="flex w-full flex-col gap-2">
+            {boardWrapper}
+            <EvalBar fen={fen} direction="horizontal" score={evalBarScore} />
+          </div>
           {statusRow}
           {evalPanel}
         </div>
