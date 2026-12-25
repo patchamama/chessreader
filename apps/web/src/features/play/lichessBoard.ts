@@ -3,6 +3,8 @@
  * Lichess Board API. Needs a personal token with the `board:play` permission;
  * every call goes straight from the browser to lichess.org.
  */
+import { lichessTokenUrl } from '../../shared/lichess/tokenUrl'
+
 /** Playing: a seek (board:play) and a challenge to the Lichess AI (challenge:write). */
 export const LICHESS_PLAY_TOKEN_URL = lichessTokenUrl(['board:play', 'challenge:write'], 'Chess reader play')
 
@@ -11,7 +13,8 @@ export const LICHESS_CLOCKS: { minutes: number; increment: number }[] = [
   { minutes: 10, increment: 5 }, { minutes: 5, increment: 3 }, { minutes: 10, increment: 0 },
   { minutes: 15, increment: 10 }, { minutes: 30, increment: 0 }, { minutes: 30, increment: 20 },
 ]
-import { lichessTokenUrl } from '../../shared/lichess/tokenUrl'
+/** Lichess pairs strangers only from rapid up (8 minutes estimated); blitz is for challenges. */
+export const seekableClock = (c: { minutes: number; increment: number }) => c.minutes * 60 + c.increment * 40 >= 480
 
 export { lichessTokenUrl }
 const API = 'https://lichess.org/api'
@@ -61,6 +64,14 @@ export async function lichessChallengeAi(token: string, o: { level: number; cloc
   if (res.status === 401 || res.status === 403) throw new Error('Lichess rejected the token: it needs the board:play and challenge:write permissions.')
   check(res)
   return ((await res.json()) as { id: string }).id
+}
+
+/** The games the account is playing now: the event stream announces them again when it opens. */
+export async function lichessOngoing(token: string): Promise<Set<string>> {
+  const res = await fetch(`${API}/account/playing?nb=50`, { headers: { Authorization: `Bearer ${token}` } })
+  check(res)
+  const { nowPlaying } = (await res.json()) as { nowPlaying?: { gameId: string }[] }
+  return new Set((nowPlaying ?? []).map((g) => g.gameId))
 }
 
 /** The account's events (a game starting…), until `signal` aborts. */

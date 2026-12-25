@@ -127,6 +127,85 @@ describe('move status (S12)', () => {
   })
 })
 
+describe('a Lichess game stays the one on Lichess', () => {
+  const line = (o: unknown) => new Response(`${JSON.stringify(o)}\n`)
+  type Push = (o: unknown) => void
+  /** A stream the test writes to while the game goes on. */
+  const live = () => {
+    let push: Push = () => {}
+    const body = new ReadableStream<Uint8Array>({ start: (c) => { push = (o) => c.enqueue(new TextEncoder().encode(`${JSON.stringify(o)}\n`)) } })
+    return { response: new Response(body), push: (o: unknown) => push(o) }
+  }
+  const state = (moves: string) => ({ type: 'gameState', moves, status: 'started' })
+
+  it('does not take a game that was already being played for the new one', async () => {
+    const events = live()
+    const calls: string[] = []
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      calls.push(`${init?.method ?? 'GET'} ${url}`)
+      if (url.includes('account/playing')) return line({ nowPlaying: [{ gameId: 'old1' }] })
+      if (url.endsWith('stream/event')) return events.response
+      if (url.includes('game/stream/')) return line({ type: 'gameFull', id: 'new1', white: {}, black: {}, state: state('') })
+      return line({})
+    }))
+    usePlayStore.getState().start({ mode: 'lichess', color: 'white', strength: 3, lang: 'en', token: 'tok', clock: { minutes: 10, increment: 5 } })
+    await settle(() => calls.some((c) => c.endsWith('stream/event')))
+    events.push({ type: 'gameStart', game: { gameId: 'old1', color: 'black' } })
+    await flush()
+    expect(usePlayStore.getState().lichess).toBeNull()
+    events.push({ type: 'gameStart', game: { gameId: 'new1', color: 'white' } })
+    await settle(() => usePlayStore.getState().lichess !== null)
+    expect(usePlayStore.getState().lichess?.gameId).toBe('new1')
+    vi.unstubAllGlobals()
+  })
+
+  const playing = async (refuse = false) => {
+    const game = live()
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (url.endsWith('challenge/ai')) return line({ id: 'g9' })
+      if (url.includes('game/stream/')) return game.response
+      if (url.includes('/move/') && refuse) return new Response('{}', { status: 400 })
+      return line({})
+    }))
+    usePlayStore.getState().start({ mode: 'lichess-ai', color: 'white', strength: 2, lang: 'en', token: 'tok', clock: { minutes: 10, increment: 5 } })
+    await settle(() => usePlayStore.getState().lichess?.gameId === 'g9')
+    return game
+  }
+
+  it('takes back a move Lichess refuses', async () => {
+    await playing(true)
+    usePlayStore.getState().move('e2', 'e4')
+    await settle(() => usePlayStore.getState().error !== null)
+    expect(usePlayStore.getState()).toMatchObject({ sans: [], status: 'playing', lastMove: null })
+    expect(usePlayStore.getState().fen).toContain('PPPPPPPP/RNBQKBNR w')
+    vi.unstubAllGlobals()
+  })
+
+  it('follows a takeback, but not a state older than my move', async () => {
+    const game = await playing()
+    game.push(state('e2e4 e7e5'))
+    await settle(() => usePlayStore.getState().sans.length === 2)
+    usePlayStore.getState().move('g1', 'f3')
+    game.push(state('e2e4 e7e5'))
+    await flush(); await flush()
+    expect(usePlayStore.getState().sans).toEqual(['e4', 'e5', 'Nf3'])
+    game.push(state('e2e4 e7e5 g1f3'))
+    await flush(); await flush()
+    game.push(state('e2e4'))
+    await settle(() => usePlayStore.getState().sans.length === 1)
+    expect(usePlayStore.getState()).toMatchObject({ sans: ['e4'], lastMove: { from: 'e2', to: 'e4' } })
+    vi.unstubAllGlobals()
+  })
+
+  it('understands castling written as king to rook', async () => {
+    const game = await playing()
+    game.push(state('e2e4 e7e5 g1f3 b8c6 f1c4 f8c5 e1h1'))
+    await settle(() => usePlayStore.getState().sans.length === 7)
+    expect(usePlayStore.getState().sans.at(-1)).toBe('O-O')
+    vi.unstubAllGlobals()
+  })
+})
+
 describe('voice (S13)', () => {
   it('says only the opponent\'s moves when the voice is set to the opponent', async () => {
     const said: string[] = []

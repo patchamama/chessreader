@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { readNdjson, lichessMakeMove, lichessSeek, lichessChallengeAi, lichessTokenUrl, LICHESS_PLAY_TOKEN_URL, LICHESS_CLOCKS } from './lichessBoard'
+import { readNdjson, lichessMakeMove, lichessSeek, lichessChallengeAi, lichessTokenUrl, LICHESS_PLAY_TOKEN_URL, LICHESS_CLOCKS, seekableClock } from './lichessBoard'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -51,5 +51,8 @@ describe('Lichess Board API', () => {
     expect(LICHESS_CLOCKS[0]).toEqual({ minutes: 10, increment: 5 })
     expect(LICHESS_CLOCKS).toContainEqual({ minutes: 5, increment: 3 })
     expect(LICHESS_CLOCKS).toContainEqual({ minutes: 30, increment: 0 })
+  })
+  it('a public game cannot be blitz: only rapid and slower clocks can be sought', () => {
+    expect(LICHESS_CLOCKS.filter((c) => !seekableClock(c))).toEqual([{ minutes: 5, increment: 3 }])
   })
 })

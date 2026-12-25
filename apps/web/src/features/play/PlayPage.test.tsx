@@ -75,6 +75,18 @@ describe('PlayPage', () => {
     expect(start).toHaveBeenCalledWith(expect.objectContaining({ mode: 'lichess', token: 'tok', clock: { minutes: 15, increment: 10 } }))
     start.mockRestore()
   })
+  it('someone on Lichess is not offered a blitz clock, which Lichess refuses', () => {
+    useSettingsStore.setState({ lichessToken: 'tok' })
+    const start = vi.spyOn(usePlayStore.getState(), 'start').mockImplementation(() => {})
+    render(<PlayPage />)
+    fireEvent.change(screen.getByLabelText('Opponent'), { target: { value: 'lichess-ai' } })
+    fireEvent.change(screen.getByLabelText('Clock'), { target: { value: '5+3' } })
+    fireEvent.change(screen.getByLabelText('Opponent'), { target: { value: 'lichess' } })
+    expect([...screen.getByLabelText('Clock').querySelectorAll('option')].map((o) => o.value)).not.toContain('5+3')
+    fireEvent.click(screen.getByRole('button', { name: 'New game' }))
+    expect(start).toHaveBeenCalledWith(expect.objectContaining({ mode: 'lichess', clock: { minutes: 10, increment: 5 } }))
+    start.mockRestore()
+  })
   it('the Lichess AI: level and colour, same token', () => {
     useSettingsStore.setState({ lichessToken: 'tok' })
     const start = vi.spyOn(usePlayStore.getState(), 'start').mockImplementation(() => {})

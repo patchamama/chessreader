@@ -1,10 +1,10 @@
 import { create } from 'zustand'
-import { Chess } from 'chess.js'
+import { Chess, type Square } from 'chess.js'
 import { commentToSpeech, explainMove, opponentIntent, opportunities, sanToSpeech, type Lang, type Score } from '@chess-ebook/chess-shared'
 import { createEngineAnalyser, type AnalysePosition } from '../library/review/reviewEngine'
 import { engineMove } from './enginePlayer'
 import {
-  lichessChallengeAi, lichessChallengeBot, lichessEvents, lichessGameStream, lichessMakeMove, lichessResign, lichessSeek, LICHESS_CLOCKS,
+  lichessChallengeAi, lichessChallengeBot, lichessEvents, lichessGameStream, lichessMakeMove, lichessOngoing, lichessResign, lichessSeek, LICHESS_CLOCKS,
   type LichessGameFull, type LichessGameState, type LichessPlayer,
 } from './lichessBoard'
 import { useSettingsStore, STOCKFISH_VERSIONS } from '../../shared/settings/settingsStore'
@@ -201,14 +201,53 @@ export const usePlayStore = create<PlayState>((set, get) => {
     if (get().status === 'thinking') set({ status: 'playing' })
   }
 
+  /** Go back to the first `plies` moves: a takeback, or a move that did not count. */
+  function rewind(plies: number) {
+    while (chess.history().length > plies) chess.undo()
+    const last = chess.history({ verbose: true }).at(-1)
+    const think = get().think
+    set({
+      fen: chess.fen(), sans: chess.history(), lastMove: last ? { from: last.from, to: last.to } : null, status: 'playing', result: '',
+      judgement: null, judgements: get().judgements.filter((j) => j.ply <= plies),
+      ...(think ? { think: switchThinking(think, Date.now(), false) } : {}),
+    })
+  }
+
+  /** Castling may come as the king taking its own rook ("e1h1"). */
+  function plainUci(uci: string): string {
+    const from = uci.slice(0, 2) as Square
+    const to = uci.slice(2, 4) as Square
+    const king = chess.get(from)
+    const rook = chess.get(to)
+    if (king?.type !== 'k' || rook?.type !== 'r' || rook.color !== king.color) return uci
+    return `${from}${to[0] > from[0] ? 'g' : 'c'}${from[1]}`
+  }
+
+  /** Wait for the game that starts now: those already being played are announced too, and are not it. */
+  async function waitForGame(token: string, signal: AbortSignal) {
+    const before = await lichessOngoing(token).catch(() => new Set<string>())
+    if (signal.aborted) return
+    void lichessEvents(token, (e) => {
+      if (e.type !== 'gameStart' || !e.game || before.has(e.game.gameId) || get().lichess) return
+      followLichess(token, e.game.gameId, e.game.color, signal)
+    }, signal).catch((err) => { if (!signal.aborted) set({ error: String(err.message ?? err), status: 'idle' }) })
+  }
+
   /** Follow a started Lichess game: its moves come by the stream, the result ends it. */
   function followLichess(token: string, gameId: string, color: 'white' | 'black', signal: AbortSignal) {
     chess = new Chess()
     set({ lichess: { token, gameId }, color, status: 'playing', fen: START, sans: [], think: startThinking('white', Date.now()) })
+    // Moves Lichess has confirmed: fewer than these is a takeback; fewer than the board, a state older than my move.
+    let confirmed = 0
     const onState = (s: LichessGameState) => {
       const uci = s.moves ? s.moves.split(' ') : []
+      if (uci.length < confirmed) rewind(uci.length)
+      confirmed = uci.length
       // Moves arrive as the whole list: play the ones not on the board yet.
-      for (const m of uci.slice(chess.history().length)) apply(m.slice(0, 2), m.slice(2, 4), m[4], false)
+      for (const raw of uci.slice(chess.history().length)) {
+        const m = plainUci(raw)
+        apply(m.slice(0, 2), m.slice(2, 4), m[4], false)
+      }
       if (s.wtime !== undefined && s.btime !== undefined) {
         const over = s.status !== 'started' && s.status !== 'created'
         set({ clocks: { white: s.wtime, black: s.btime, increment: s.winc ?? 0, at: Date.now(), running: over || uci.length < 2 ? null : chess.turn() === 'w' ? 'white' : 'black' } })
@@ -233,10 +272,8 @@ export const usePlayStore = create<PlayState>((set, get) => {
     const signal = abort.signal
     const { color } = get()
     set({ status: 'seeking' })
-    void lichessEvents(token, (e) => {
-      if (e.type !== 'gameStart' || !e.game) return
-      followLichess(token, e.game.gameId, e.game.color, signal)
-    }, signal).catch((err) => { if (!signal.aborted) set({ error: String(err.message ?? err), status: 'idle' }) })
+    await waitForGame(token, signal)
+    if (signal.aborted) return
     lichessChallengeBot(token, bot, { clock, color }).catch((err) => { if (!signal.aborted) set({ error: String(err.message ?? err), status: 'idle' }) })
   }
 
@@ -245,10 +282,8 @@ export const usePlayStore = create<PlayState>((set, get) => {
     const signal = abort.signal
     set({ status: 'seeking' })
     note('tutor', T[get().lang].seeking)
-    void lichessEvents(token, (e) => {
-      if (e.type !== 'gameStart' || !e.game) return
-      followLichess(token, e.game.gameId, e.game.color, signal)
-    }, signal).catch((err) => { if (!signal.aborted) set({ error: String(err.message ?? err), status: 'idle' }) })
+    await waitForGame(token, signal)
+    if (signal.aborted) return
     lichessSeek(token, clock, signal).catch((err) => { if (!signal.aborted) set({ error: String(err.message ?? err), status: 'idle' }) })
   }
 
@@ -297,7 +332,11 @@ export const usePlayStore = create<PlayState>((set, get) => {
       if ((s.mode === 'engine' || s.mode === 'server') && get().status === 'playing') void engineTurn()
       if ((s.mode === 'lichess' || s.mode === 'lichess-ai' || s.mode === 'lichess-bot') && s.lichess?.gameId) {
         const m = chess.history({ verbose: true })[before]
-        lichessMakeMove(s.lichess.token, s.lichess.gameId, `${m.from}${m.to}${m.promotion ?? ''}`).catch((err) => set({ error: String(err.message ?? err) }))
+        lichessMakeMove(s.lichess.token, s.lichess.gameId, `${m.from}${m.to}${m.promotion ?? ''}`).catch((err) => {
+          // Lichess did not take it (or never got it): the board goes back to the game's position.
+          set({ error: String(err.message ?? err) })
+          if (get().lichess?.gameId === s.lichess!.gameId && chess.history().length === before + 1) rewind(before)
+        })
       }
       return true
     },

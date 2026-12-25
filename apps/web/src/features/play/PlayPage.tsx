@@ -5,7 +5,7 @@ import EvalBar from '../viewer/components/EvalBar'
 import { useSettingsStore } from '../../shared/settings/settingsStore'
 import { useMoveHints } from '../library/review/useMoveHints'
 import { usePlayStore, type Clocks, type PlayerInfo, type PlayMode } from './playStore'
-import { LICHESS_BOTS, LICHESS_CLOCKS, LICHESS_PLAY_TOKEN_URL } from './lichessBoard'
+import { LICHESS_BOTS, LICHESS_CLOCKS, LICHESS_PLAY_TOKEN_URL, seekableClock } from './lichessBoard'
 import { MOVE_KIND_COLORS, type MoveKind } from './moveJudge'
 import { usePageWidth } from '../../shared/layout/pageWidth'
 import { httpClient } from '../../shared/api/httpClient'
@@ -191,7 +191,9 @@ export default function PlayPage() {
   }, [])
   // One Lichess token, kept in Settings → Accounts.
   const token = useSettingsStore((s) => s.lichessToken || s.lichessPlayToken)
-  const [clock, setClock] = useState(`${LICHESS_CLOCKS[0].minutes}+${LICHESS_CLOCKS[0].increment}`)
+  const clocks = mode === 'lichess' ? LICHESS_CLOCKS.filter(seekableClock) : LICHESS_CLOCKS
+  const [chosenClock, setClock] = useState('')
+  const clock = (clocks.find((c) => `${c.minutes}+${c.increment}` === chosenClock) ?? clocks[0])
   const online = mode === 'lichess' || mode === 'lichess-ai' || mode === 'lichess-bot'
   const [selected, setSelected] = useState<string | null>(null)
   const targets = selected ? new Chess(p.fen).moves({ square: selected as Square, verbose: true }).map((m) => m.to) : []
@@ -439,8 +441,8 @@ export default function PlayPage() {
               )}
               {online && (
                 <label className="flex max-w-full flex-col text-xs text-slate-600">{t.clock}
-                  <select aria-label={t.clock} className={field} value={clock} onChange={(e) => setClock(e.target.value)}>
-                    {LICHESS_CLOCKS.map((c) => <option key={`${c.minutes}+${c.increment}`} value={`${c.minutes}+${c.increment}`}>{c.minutes}+{c.increment}</option>)}
+                  <select aria-label={t.clock} className={field} value={`${clock.minutes}+${clock.increment}`} onChange={(e) => setClock(e.target.value)}>
+                    {clocks.map((c) => <option key={`${c.minutes}+${c.increment}`} value={`${c.minutes}+${c.increment}`}>{c.minutes}+{c.increment}</option>)}
                   </select>
                 </label>
               )}
@@ -495,10 +497,9 @@ export default function PlayPage() {
             className="rounded bg-blue-600 px-3 py-1 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
             disabled={online && !token.trim()}
             onClick={() => {
-              const [minutes, increment] = clock.split('+').map(Number)
               setSelected(null)
               const side = color === 'random' ? (Math.random() < 0.5 ? 'white' : 'black') : color
-              p.start({ mode, color: side, strength, lang, token: token.trim(), ...(online ? { clock: { minutes, increment } } : {}), ...(mode === 'lichess-bot' ? { bot } : {}), ...(mode === 'server' ? { serverEngine } : {}) })
+              p.start({ mode, color: side, strength, lang, token: token.trim(), ...(online ? { clock } : {}), ...(mode === 'lichess-bot' ? { bot } : {}), ...(mode === 'server' ? { serverEngine } : {}) })
             }}
           >
             {t.start}
