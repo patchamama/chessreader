@@ -391,3 +391,18 @@ describe('leftovers: what a rewrite may not turn round or add', () => {
     expect(of('Con peón de ventaja, ganan las blancas.', 'Las blancas ganan con un peón de más.')).toEqual([])
   })
 })
+
+describe('a server that stops answering', () => {
+  const down = () => { throw new TypeError('fetch failed') }
+  it('waits for it and loses no comment', async () => {
+    let n = 0
+    const { fetchImpl } = endpoint((b) => JSON.stringify({ text: userText(b).split('Comment:\n').pop() }))
+    const summary = await run({ v3: true, universal: true, phase: 'normalize' }, async (...a) => (++n <= 10 ? down() : fetchImpl(...a)))
+    expect(summary.failed).toBe(0)
+    expect(n).toBeGreaterThanOrEqual(12)
+  })
+  it('gives up in the end', async () => {
+    const summary = await run({ v3: true, universal: true, phase: 'normalize' }, down)
+    expect(summary.failed).toBe(2)
+  })
+})

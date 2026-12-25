@@ -170,6 +170,7 @@ LLM_API_KEY=... node scripts/translate-comments.mjs <comments.sqlite> --v3 --red
   translations, made from the old one: run `--phase translate` afterwards. A
   stopped run goes on where it was (it reads the review file). Work on a copy
   of the database.
+- When the server stops answering, the run waits for it, up to two hours.
 - `--reasoning none` for models that think: they may spend the answer thinking.
 
 Usable rewrites, measured in December 2026 on the same comments (40 used to

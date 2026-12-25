@@ -311,8 +311,19 @@ async function complete(prompt, llmConfig) {
     ...(reasoning === 'none' && /glm/i.test(model) ? { chat_template_kwargs: { enable_thinking: false } } : {}),
     messages: [{ role: 'system', content: prompt.system }, { role: 'user', content: prompt.user }, ...(prompt.more ?? [])],
   })
+  let down = 0
   for (let attempt = 0; ; attempt++) {
-    const res = await fetchImpl(`${baseUrl.replace(/\/+$/, '')}/chat/completions`, { method: 'POST', headers, body, signal: AbortSignal.timeout(180_000) })
+    let res
+    try {
+      res = await fetchImpl(`${baseUrl.replace(/\/+$/, '')}/chat/completions`, { method: 'POST', headers, body, signal: AbortSignal.timeout(180_000) })
+    } catch (e) {
+      // No connection: the server is restarting or stopped. Wait for it, up to two hours, instead of failing every comment left.
+      if (!(e instanceof TypeError) || ++down > 240) throw e
+      attempt--
+      await sleep(30_000)
+      continue
+    }
+    down = 0
     if (res.ok) {
       const data = await res.json()
       return { content: data.choices?.[0]?.message?.content ?? '', model: data.model ?? model }
