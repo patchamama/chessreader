@@ -103,8 +103,23 @@ function renumberFromFens(tokens: SanToken[]): void {
 const CYRILLIC_FILES: Record<string, string> = { '\u0430': 'a', '\u0441': 'c', '\u0435': 'e' };
 const cyrillicSquares = (text: string): string => text.replace(/[\u0430\u0441\u0435](?=[1-8])/g, (c) => CYRILLIC_FILES[c]);
 
+/**
+ * A rank digit that a scan read as a letter ("25. Reí" for Re1, "11.CxdS" for Cxd5):
+ * one of them left the rest of the game without a board. Only where a move stands
+ * (after a number, a square or castling), and a word such as "Tal" or "Del" only
+ * when another move follows it.
+ */
+const SCANNED_RANK_RE = /(?<=(?:\d\.{1,3}|\u2026|[a-h][1-8][+#!?]*|[0O]-[0O][+#!?]*)[ \t]*)([RDTACKQBN\u2654-\u265F]?[a-h1-8]?x?[a-h])([\u00EDlIS])(?=[+#!?]*(?:[\s.,;:)]|$))/g;
+const WORD_SQUARE_RE = /^(?:[TDNB]el|Tal|Bal|Cal)$/;
+const MOVE_NEXT_RE = /^[+#!?]*[ \t]+(?:\d{1,3}\.|[0O]-[0O]|[RDTACKQBN\u2654-\u265F]?[a-h1-8]?x?[a-h][1-8])/;
+const scannedRanks = (text: string): string =>
+  text.replace(SCANNED_RANK_RE, (written, move: string, letter: string, at: number) =>
+    WORD_SQUARE_RE.test(written) && !MOVE_NEXT_RE.test(text.slice(at + written.length, at + written.length + 20))
+      ? written
+      : move + (letter === 'S' ? '5' : '1'));
+
 function normaliseText(text: string): string {
-  return spanishToEnglish(figurineToAscii(cyrillicSquares(text))).replace(ENGINE_LINE_RE, (line) =>
+  return spanishToEnglish(figurineToAscii(scannedRanks(cyrillicSquares(text)))).replace(ENGINE_LINE_RE, (line) =>
     line.replace(/^([ \t]*)[^\]]*\]/, (label, indent: string) => `${indent}{${' '.repeat(label.length - indent.length - 1)}`));
 }
 
