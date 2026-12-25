@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { Chess } from 'chess.js'
-import { explainMove, opponentIntent, opportunities, sanToSpeech, type Lang, type Score } from '@chess-ebook/chess-shared'
+import { commentToSpeech, explainMove, opponentIntent, opportunities, sanToSpeech, type Lang, type Score } from '@chess-ebook/chess-shared'
 import { createEngineAnalyser, type AnalysePosition } from '../library/review/reviewEngine'
 import { engineMove } from './enginePlayer'
 import {
@@ -9,9 +9,10 @@ import {
 } from './lichessBoard'
 import { useSettingsStore, STOCKFISH_VERSIONS } from '../../shared/settings/settingsStore'
 import { httpClient } from '../../shared/api/httpClient'
-import { browserSpeaker } from '../library/narration/speaker'
+import { appSpeaker } from '../library/narration/appSpeaker'
 import { judgeByEngine, judgeByTablebase, lichessTablebase, type MoveJudgement } from './moveJudge'
 import { bookMove } from './openingBook'
+import { usePlayPrefs } from './playPrefs'
 import { appendNote } from './tutorLog'
 import { startThinking, switchThinking, type ThinkTimes } from './thinkTime'
 
@@ -50,7 +51,9 @@ export const playAnalyse: AnalysePosition = (fen, depth, count) => engine().anal
 
 type Say = (text: string, lang: Lang) => void
 let speaker: { speak: (t: string, l: Lang, r: number) => Promise<void> } | null = null
-let say: Say = (text, lang) => { speaker ??= browserSpeaker(); void speaker.speak(text, lang, 1) }
+let say: Say = (text, lang) => { speaker ??= appSpeaker(); void speaker.speak(commentToSpeech(text, lang), lang, 1) }
+/** Says something with the voice of the game, when it is on. */
+export const sayInPlay: Say = (text, lang) => { if (useSettingsStore.getState().playVoice !== 'none') say(text, lang) }
 /** Swap the voice (tests). */
 export function setPlaySpeaker(fn: Say) { say = fn }
 
@@ -115,10 +118,16 @@ const T = {
 }
 
 export const usePlayStore = create<PlayState>((set, get) => {
+  /** On my turn the coach asks first: its question is said by the page, and a note would tell the answer. */
+  const coachAsks = () => {
+    const { mode, color, status, fen } = get()
+    return status === 'playing' && mode !== 'human' && useSettingsStore.getState().playIdeas && usePlayPrefs.getState().aids.includes('question')
+      && (fen.split(' ')[1] === 'w') === (color === 'white')
+  }
   const note = (who: TutorNote['who'], text: string, fen = chess.fen(), speak = true) => {
     set({ log: appendNote(get().log, { ply: chess.history().length, who, text, fen }) })
     // The tutor's ideas are said aloud when the voice is on (S14.3).
-    if (speak && who === 'tutor' && useSettingsStore.getState().playVoice !== 'none') say(text, get().lang)
+    if (speak && who === 'tutor' && !coachAsks()) sayInPlay(text, get().lang)
   }
 
   /** Apply a move (UCI or from/to) and let the tutor speak about it. */

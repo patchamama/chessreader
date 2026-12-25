@@ -32,6 +32,7 @@ import { thinkingNow } from './thinkTime'
 import { ideaCues } from './ideaCues'
 import { analyseMoves, analyseSans, describePiece, formatScore, localSan, precomputeHints, type PieceMove } from './pieceAnalysis'
 import { useCoach } from './tutor/useCoach'
+import { useCoachVoice } from './tutor/useCoachVoice'
 import { CoachPanel } from './tutor/CoachPanel'
 import { LayerBar } from './tutor/LayerBar'
 import { GameHistory } from './tutor/GameHistory'
@@ -251,6 +252,7 @@ export default function PlayPage() {
   const coach = useCoach({ on: coachOn, myTurn, lang, traps, scores: pre.fen === p.fen ? pre.scores : {} })
   // While the coach waits for an answer, the notes on this position (which tell it) wait too.
   const waits = (n: { who: string; fen?: string }) => coach.asking && n.who === 'tutor' && n.fen === p.fen
+  useCoachVoice(coach, coachOn && myTurn && prefs.aids.includes('question'), p.fen, p.log, lang)
   // A tutor idea is shown on the board for a moment; hovering its moves or squares shows them (S14.3).
   const [flash, setFlash] = useState<CueBoard | null>(null)
   const [hover, setHover] = useState<TutorBoard | null>(null)

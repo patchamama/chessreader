@@ -130,7 +130,7 @@ export function browserLanguage(): AppLanguage {
 export type NotationStyle = 'figurine' | 'letters'
 export const NOTATION_STYLES: Record<NotationStyle, string> = { letters: 'Letters of the language (Cf3, Sf3, Nf3)', figurine: 'Figurines (♞f3)' }
 
-export type VoiceProvider = 'browser' | 'system' | 'piper' | 'openai' | 'elevenlabs'
+export type VoiceProvider = 'browser' | 'compatible' | 'system' | 'piper' | 'openai' | 'elevenlabs'
 
 export interface AppSettings {
   /** Language of the commentary the app writes and of the narration voice. */
@@ -158,6 +158,9 @@ export interface AppSettings {
   voiceRate: number
   /** Model of the provider, when it has several (empty = default). */
   voiceModel: string
+  /** A voice server with OpenAI's speech API (Kokoro…): address and key; empty = the AI assistant's. */
+  voiceBaseUrl: string
+  voiceKey: string
   /** Keys of paid providers. Kept in this browser only; sent with each render request. */
   openaiKey: string
   elevenlabsKey: string
@@ -303,6 +306,8 @@ const DEFAULT: AppSettings = {
   browserVoice: '',
   voiceRate: 1,
   voiceModel: '',
+  voiceBaseUrl: '',
+  voiceKey: '',
   openaiKey: '',
   elevenlabsKey: '',
   aiProvider: 'none',

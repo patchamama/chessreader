@@ -1,4 +1,5 @@
-import { browserSpeaker, type Speaker } from '../narration/speaker'
+import { appSpeaker } from '../narration/appSpeaker'
+import type { Speaker } from '../narration/speaker'
 
 let speaker: Speaker | null = null
 
@@ -8,4 +9,4 @@ export function setAnalysisSpeaker(next: Speaker) {
 }
 
 /** The voice of the analysis boards: the browser's speech synthesis unless swapped. */
-export const analysisVoice = (): Speaker => (speaker ??= browserSpeaker())
+export const analysisVoice = (): Speaker => (speaker ??= appSpeaker())

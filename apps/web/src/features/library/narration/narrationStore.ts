@@ -4,7 +4,8 @@ import { moveCue, detectLang, narrationWords, sanToSpeech, variationIntro, backT
 import { planSentence, type SentencePlan } from './sentencePlan'
 import type { BoardCue, GameTree, Lang, NarrationStep } from '@chess-ebook/chess-shared'
 import { useStudyBoardStore } from '../store/studyBoardStore'
-import { browserSpeaker, type Speaker } from './speaker'
+import { appSpeaker } from './appSpeaker'
+import type { Speaker } from './speaker'
 
 /**
  * Narration player. Walks a narration script step by step: it says each
@@ -24,7 +25,7 @@ interface Runtime {
   timeout: (ms: number) => Promise<void>
 }
 let runtime: Runtime = {
-  speaker: browserSpeaker(),
+  speaker: appSpeaker(),
   delay: (ms) => new Promise((r) => setTimeout(r, ms)),
   timeout: (ms) => new Promise((r) => setTimeout(r, ms)),
 }

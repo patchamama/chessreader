@@ -58,6 +58,9 @@ export async function renderTrack(input: RenderInput): Promise<{ track: Narratio
   if (s.voiceProvider === 'browser') {
     throw new Error('The browser voice cannot be saved to a file. Choose a server voice (system, Piper, OpenAI or ElevenLabs) in Settings.')
   }
+  if (s.voiceProvider === 'compatible') {
+    throw new Error('The voice server speaks live only. To save a file choose another server voice (system, Piper, OpenAI or ElevenLabs) in Settings.')
+  }
   const segments = narrationSegments(input.script, input.tree, input.lang, { movePause: s.narrationMovePause })
   const apiKey = s.voiceProvider === 'openai' ? s.openaiKey : s.voiceProvider === 'elevenlabs' ? s.elevenlabsKey : ''
   const rendered = await httpClient<{ id: string; audioUrl: string; durations: number[]; total: number }>('/api/narration/render', {

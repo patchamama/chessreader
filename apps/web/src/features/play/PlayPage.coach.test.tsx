@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { Chess } from 'chess.js'
 import { positionHash } from '@chess-ebook/chess-shared'
 import PlayPage from './PlayPage'
-import { setPlayRuntime, usePlayStore, type PlayMode } from './playStore'
+import { setPlayRuntime, setPlaySpeaker, usePlayStore, type PlayMode } from './playStore'
 import { usePlayPrefs } from './playPrefs'
 import { clearPieceAnalysis } from './pieceAnalysis'
 import { useSettingsStore } from '../../shared/settings/settingsStore'
@@ -76,6 +76,21 @@ describe('the tutor board of the Play page', () => {
     expect(coach()).toHaveTextContent('pinned by the bishop on g4')
     expect(screen.getByTestId('move-themes')).toBeInTheDocument()
     expect(screen.getAllByTestId('candidate').map((c) => c.dataset.san)).toEqual(['Nc3', 'h3', 'd4', 'O-O'])
+  })
+  it('says the question aloud, then what answers it, and never the answer before (S3)', async () => {
+    const said: string[] = []
+    setPlaySpeaker((text) => { said.push(text) })
+    useSettingsStore.setState({ playVoice: 'both' })
+    await open()
+    act(() => usePlayStore.getState().addNote('tutor', 'The pin on f3 costs a pawn.', PIN))
+    await flush()
+    expect(said).toHaveLength(1)
+    expect(said[0]).toContain('cannot move freely')
+    sq('a2')
+    expect(said[1]).toContain('That one can move.')
+    sq('f3')
+    expect(said[2]).toContain('pinned by the bishop on g4')
+    expect(said).toHaveLength(3)
   })
   it('the cards can be asked for without answering, and come at once with the question off', async () => {
     await open()

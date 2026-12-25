@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useSettingsStore, type VoiceProvider } from './settingsStore'
+import { serverSpeech } from '../../features/library/narration/appSpeaker'
 import { httpClient } from '../api/httpClient'
 import { useAuthStore } from '../../features/auth/store/authStore'
 
@@ -8,6 +9,7 @@ const input = 'w-full rounded bg-gray-700 border border-gray-600 px-2 py-1 text-
 
 const PROVIDERS: Record<VoiceProvider, string> = {
   browser: 'Browser voice (live only, no file)',
+  compatible: 'Voice server with the OpenAI API (Kokoro…) — live, from this browser',
   system: 'Server system voices (macOS, Windows, Linux)',
   piper: 'Piper — free neural voices on the server',
   openai: 'OpenAI text-to-speech (paid)',
@@ -34,7 +36,7 @@ export function VoiceSettings() {
   }, [])
 
   useEffect(() => {
-    if (s.voiceProvider === 'browser') return
+    if (s.voiceProvider === 'browser' || s.voiceProvider === 'compatible') return
     let live = true
     httpClient<{ providers: ServerProvider[] }>('/api/narration/providers')
       .then((r) => { if (live) setServerVoices(r.providers) })
@@ -56,6 +58,13 @@ export function VoiceSettings() {
         if (voice) u.voice = voice
         synth.cancel()
         synth.speak(u)
+        setStatus('OK')
+        return
+      }
+      if (s.voiceProvider === 'compatible') {
+        const audio = new Audio(await serverSpeech(text, s.language))
+        audio.playbackRate = s.voiceRate
+        await audio.play()
         setStatus('OK')
         return
       }
@@ -104,6 +113,18 @@ export function VoiceSettings() {
           <datalist id="server-voices">
             {voices.filter((v) => !v.lang || v.lang === s.language).map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
           </datalist>
+        </>
+      )}
+
+      {s.voiceProvider === 'compatible' && (
+        <>
+          <label className={label} htmlFor="voice-base-url">Address (empty = the AI assistant's)</label>
+          <input id="voice-base-url" className={input} placeholder="http://localhost:4000/v1" value={s.voiceBaseUrl} onChange={(e) => s.set({ voiceBaseUrl: e.target.value })} />
+          <label className={label} htmlFor="voice-server-key">API key (kept in this browser; empty = the AI assistant's)</label>
+          <input id="voice-server-key" type="password" autoComplete="off" className={input} value={s.voiceKey} onChange={(e) => s.set({ voiceKey: e.target.value })} />
+          <label className={label} htmlFor="voice-server-model">Model (empty = found on the server)</label>
+          <input id="voice-server-model" className={input} placeholder="kokoro" value={s.voiceModel} onChange={(e) => s.set({ voiceModel: e.target.value })} />
+          <p className="mt-1 text-[11px] text-gray-400">Kokoro: ef_dora, em_alex (Spanish), af_heart, am_michael (English). It has no German voice: the browser speaks German.</p>
         </>
       )}
 

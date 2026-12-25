@@ -13,7 +13,7 @@ describe('VoiceSettings', () => {
   it('offers the browser, system, free and paid voices — and says why Anthropic is not there', () => {
     render(<VoiceSettings />)
     const options = [...screen.getByLabelText('Narration voice').querySelectorAll('option')].map((o) => o.value)
-    expect(options).toEqual(['browser', 'system', 'piper', 'openai', 'elevenlabs'])
+    expect(options).toEqual(['browser', 'compatible', 'system', 'piper', 'openai', 'elevenlabs'])
     expect(screen.getByText(/Anthropic offers no text-to-speech API/)).toBeInTheDocument()
   })
 
