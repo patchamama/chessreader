@@ -5,12 +5,12 @@ import { winPercent, type GameReview, type PlyInput } from './gameReview.js';
  * enough: masters stop at one move in four, and most of those moves are no
  * mistake at all (a pawn break, a manoeuvre, a decision while the game is still
  * open). The weights were learned from where Kasparov and Bronstein stop in
- * their books (which moves they comment, not what they write), and tested on
- * games kept apart.
+ * 682 games of their books (which moves they comment, not what they write), and
+ * tested on games kept apart.
  */
 const WEIGHT = {
-  loss: 1.26, quality: 0.46, open: 0.64, pawnBreak: 0.37, quietPiece: 0.14,
-  opening: -1.42, lateOpening: -0.2, middlegame: 0.21, endgame: -0.41, onlyMove: -0.37, recapture: -0.35, check: -0.14, castle: -0.18,
+  loss: 1.02, quality: 0.26, open: 0.64, pawnBreak: 0.37, quietPiece: 0.18,
+  opening: -1.26, lateOpening: -0.06, middlegame: 0.3, endgame: -0.39, onlyMove: -0.35, recapture: -0.4, check: -0.14, castle: -0.23,
 };
 /** A moment next to one already chosen says little new. */
 const CROWDED = 0.8;

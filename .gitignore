@@ -7,3 +7,9 @@ dist/
 .env
 *.tsbuildinfo
 .phpunit.result.cache
+
+# The report: book screenshots, book excerpts and measured data stay on this computer.
+docs/inform/img/
+docs/inform/audio/
+docs/inform/private.js
+__pycache__/

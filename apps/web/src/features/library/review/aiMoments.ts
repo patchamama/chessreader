@@ -174,6 +174,14 @@ export interface MomentPromptOptions {
   audience?: Audience
 }
 
+/** The evaluations of a moment from White's side: the only figures a remark may write. */
+function whiteFigures(f: MomentFacts): string[] {
+  return [
+    `before the move ${moverScoreText(f.evalBefore, 'white')}`, `after it ${moverScoreText(f.evalAfter, 'white')}`,
+    ...(f.second ? [`with the second choice ${moverScoreText(f.second.score, 'white')}`] : []),
+  ]
+}
+
 /** The request for the remark of one key moment. */
 export function momentCommentPrompt(facts: MomentFacts, options: MomentPromptOptions): LlmRequest {
   const letters = PIECE_LETTERS[options.lang] ?? PIECE_LETTERS.en
@@ -182,7 +190,7 @@ export function momentCommentPrompt(facts: MomentFacts, options: MomentPromptOpt
     system: [
       ...(style ? [
         MOMENT_COMMENT_SYSTEM.replace(JSON_ONLY, CLAIMS_JSON).replace(TAKE_AWAY, '')
-          .replace(NO_FIGURES, style.figures ? 'Engine figures may be written when they carry the point (+0.8).' : NO_FIGURES),
+          .replace(NO_FIGURES, style.figures ? `Engine figures may be written when they carry the point, always from White's side as books print them: ${whiteFigures(facts).join(', ')}. Copy them with their sign.` : NO_FIGURES),
         VOICE, ...(COLOURS[options.lang] ? [COLOURS[options.lang]] : []), style.brief,
       ] : [MOMENT_COMMENT_SYSTEM]),
       `Write the remark in ${langName(options.lang)}. ${options.audience && options.level > 1 ? AUDIENCE_LENGTH[options.audience] : LENGTH[options.level]}`,
@@ -273,6 +281,8 @@ const PIECE_WORDS: Record<string, string> = {
 /** "el C de f7", "die D": a piece named by its letter outside a move. */
 const LONE_LETTER = /(?<!\p{L})(?:[Ee]l|[Ll]a|[Ll]os|[Ll]as|del|al|[Uu]na?|[Dd]er|[Dd]ie|[Dd]as|[Dd]en|dem|[Ll]es?|du|au) ([KQRBNSLTDACF])(?![\p{L}\d])/gu
 const PIECE_NAME: Record<string, string> = { n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king', p: 'pawn' }
+/** A knight, bishop or rook named anywhere ("the queen's side" and the pawns speak of more than a piece). */
+const MINOR_OR_ROOK = new RegExp(`(?<!\\p{L})(${Object.keys(PIECE_WORDS).filter((w) => 'nbr'.includes(PIECE_WORDS[w])).join('|')})(?!\\p{L})`, 'giu')
 const PLACED = new RegExp(`(?<!\\p{L})(${Object.keys(PIECE_WORDS).join('|')}) (?:on|de|en|auf) ([a-h][1-8])(?!\\p{L})`, 'giu')
 
 /** Every "piece on a square" of the position and of the lines given ("nf6"). */
@@ -317,6 +327,17 @@ export function validateMomentComment(facts: MomentFacts, comment: string, lang 
     problems.push(`move not in the facts: ${m[0]}`)
   }
   if (!style?.figures) for (const [n] of text.matchAll(FIGURE)) problems.push(`engine figure: ${n} (say it in words)`)
+  else {
+    const known = whiteFigures(facts).join(' ')
+    for (const [n] of text.matchAll(FIGURE)) {
+      if (/[.,]/.test(n) && !known.includes(n.replace(',', '.').replace('-', '−'))) problems.push(`wrong figure: ${n} (from White's side: ${whiteFigures(facts).join(', ')})`)
+    }
+  }
+  const boards = boardsOf(facts).map((fen) => fen.split(' ')[0].toLowerCase()).join('')
+  for (const [, word] of text.matchAll(MINOR_OR_ROOK)) {
+    const piece = PIECE_WORDS[word.toLowerCase()]
+    if (!boards.includes(piece)) problems.push(`no ${PIECE_NAME[piece]} on the board in the position or the lines: ${word}`)
+  }
   if (lang !== 'en') {
     for (const [, letter] of text.matchAll(LONE_LETTER)) problems.push(`a piece written as a lone letter: ${letter} (write its name)`)
     const english = /\b(?:White|Black)(?:'s)?\b/.exec(text)

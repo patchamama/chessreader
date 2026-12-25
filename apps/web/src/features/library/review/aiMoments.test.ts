@@ -266,6 +266,18 @@ describe('writeGameRemarks for a chosen reader (S4)', () => {
     expect(intro).toBe('The fight is about f7.')
   })
 
+  it('refuses a piece that is no longer on any board, and a figure with the sign of the other side', () => {
+    // Black's move in a bishop ending: White is better, +0.9 before and +2.2 after.
+    const game = buildPlies(['e4', 'e5'], flat(2, 0))
+    const facts = { ...momentFacts(game, 1), fen: '6k1/p2b2pp/3r4/8/P1P1B3/6P1/4PP1P/5RK1 b - - 0 27', fenAfter: '6k1/p5pp/3r4/8/b1P1B3/6P1/4PP1P/5RK1 w - - 0 28', san: 'Bxa4', played: [], best: undefined, second: undefined, evalBefore: { cp: 93 }, evalAfter: { cp: 218 } }
+    const check = (text: string, audience: 'club' | 'gm' = 'gm') => validateMomentComment(facts, text, 'es', audience).join(' ')
+    expect(check('Las negras amenazan un salto del caballo.', 'club')).toContain('no knight on the board')
+    expect(check('El alfil toma el peón y la torre espera.', 'club')).toBe('')
+    expect(check('La evaluación pasa de −0.9 a −2.2.')).toContain('+0.9')
+    expect(check('La ventaja blanca pasa de +0.9 a +2,2.')).toBe('')
+    expect(momentCommentPrompt(facts, { lang: 'es', level: 3, audience: 'gm' }).system).toContain('before the move +0.9, after it +2.2')
+  })
+
   it('tells a trap that lasts several moves only once', async () => {
     // White can take the loose pawn on e5 at every move and always loses to the same reply.
     const sans = ['e4', 'e5', 'Nf3', 'a6', 'a3', 'h6', 'h3', 'b6', 'c3', 'Bb7', 'g3', 'g6', 'b4', 'b5', 'h4', 'h5', 'Bg2', 'c6', 'Rh2', 'a5']
