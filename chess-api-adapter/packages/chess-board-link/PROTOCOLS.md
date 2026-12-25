@@ -56,13 +56,10 @@ SENSEROBOT=12, PHANTOM=13, GOCHESS=14, MANYACYNUS=15
   `99 34 24` for e7e5 (e7 = 6*8+4 = 52 = 0x34, e5 = 4*8+4 = 36 = 0x24).
 - Other inbound opcodes: `151` promotion, `184` piece-touched, `38` error,
   `0x6c`/108 spontaneous status frames.
-- **LEDs:** there is no message to light arbitrary squares. In ChessConnect 5.9.1
-  the ChessUp driver's `sendLedStateToBoard` is an empty function; the 8-byte
-  bitmap (`encodeLedStateSimple`) and 247-byte RGB frame previously listed here
-  belong to its Certabo/Tabutronic driver. The maker confirms that the Bluetooth
-  API sends and receives moves and does not control the lights
-  ([forum](https://community.playchessup.com/t/is-there-an-api-available-for-third-party-plugins/2718)).
-  The firmware lights a move itself when it receives opcode `153`.
+- **Lights:** the board lights a `153` move by itself. Any other square can be lit in
+  lesson mode; see [Lights on any square](#lights-on-any-square-chessup-2). The 8-byte
+  bitmap (`encodeLedStateSimple`) and 247-byte RGB frame previously listed here are
+  not ChessUp messages: they belong to ChessConnect's Certabo/Tabutronic driver.
 - **Replies:** `34` (0x22) accepts a `153` move, `177` (0xB1) a FEN, `36` (0x24)
   the settings, `35` (0x23) a promotion, `38` (0x26) is an error. `34` is not
   physical completion: that arrives later as a normal `163` report of the same move.
@@ -103,9 +100,67 @@ SENSEROBOT=12, PHANTOM=13, GOCHESS=14, MANYACYNUS=15
   `sendMoveToBoard` = `[153, fieldToIndex(from), fieldToIndex(to)]`;
   `fieldToIndex(e){return e.row*8+e.col}`.
 
+### Lights on any square (ChessUp 2)
+
+Verified on a physical ChessUp 2 on 2026-12-25, by sending patterns and noting which
+squares lit up. ChessConnect does not use these messages; the official app sends them
+during its lessons.
+
+1. Enter lesson mode: write `8b`. The board answers `8b` and its screen shows
+   "Lesson in progress".
+2. Write `8d` followed by exactly 67 bytes. The board does not reply.
+
+| Payload bytes | Content |
+|---|---|
+| 0–2 | Header, see below |
+| 3–34 | Steady layer, 32 bytes |
+| 35–66 | Second layer, 32 bytes, can blink |
+
+Each layer holds **4 bits per square** in FEN order, a8 to h1. The high half of a byte
+is the left square of the pair (files a, c, e, g) and the low half the right one
+(b, d, f, h). A square's byte is `(8 - rank) * 4 + floor(file / 2)`, with file a = 0.
+
+| Value | Color |
+|---|---|
+| 0 | Off |
+| 1 | Blue |
+| 2 | Green |
+| 3 | Red |
+| 4 | Violet |
+| 5–15 | Off |
+
+Colors look darker on dark squares.
+
+| Header | Observed effect |
+|---|---|
+| `00 00 00` | Steady layer only |
+| `00 80 80` | Steady layer, and the second layer blinks in its own colors |
+| `00 00 80` | Steady layer, and the second layer is steady too |
+| `00 80 00` | The second layer blinks **red**, whatever its value |
+| `80 00 00` | Nothing lit; the new steady layer is not applied |
+| `80 80 80` | The second layer blinks; the previous steady layer stays |
+
+Only `00` and `80` were tried in the header, so the meaning of each byte is not known.
+
+Example, the diagonal e2, d3, c4, b5, a6 in green:
+
+```text
+8d 00 00 00  00 00 00 00  00 00 00 00  20 00 00 00  02 00 00 00
+   00 20 00 00  00 02 00 00  00 00 20 00  00 00 00 00  (then 32 zero bytes)
+```
+
+**Playing with lights on:** in lesson mode the board still reports moves (`163`), and
+both colors could be played (e2e4, e7e5). **Each move clears the lights**, so they must
+be sent again.
+
+**Not known yet:** how long the second layer blinks (it stopped by itself once), how to
+leave lesson mode (`8a`, `GAME_MODE` in the Android app, had no effect), whether `8d`
+works outside lesson mode, and whether captures, castling, promotion, undo and `153`
+moves behave the same in lesson mode.
+
 ### Android 3.1.21 cross-check
 
-Static analysis of `com.bryghtlabs.chessup` 3.1.21 confirms the `0x99` coordinate move constructor (`a1=0`, `h8=63`) and existing `0x66` FEN serialization. `ChessUpAdapter.sendMove` now exposes opt-in guidance without advancing the local game. The app also has an opaque `0x8D` lesson-light constructor; `ChessUpProtocol.frameChessUpLiveLights` exposes framing only, **not RGB control or transmission**. Do not confuse this with the bitmap/RGB formats above or the separate `0x65` touch-lesson palette.
+Static analysis of `com.bryghtlabs.chessup` 3.1.21 confirms the `0x99` coordinate move constructor (`a1=0`, `h8=63`) and existing `0x66` FEN serialization. `ChessUpAdapter.sendMove` now exposes opt-in guidance without advancing the local game. The app also has a `0x8D` lesson-light constructor, whose payload is described [above](#lights-on-any-square-chessup-2); `ChessUpProtocol.frameChessUpLiveLights` only adds the opcode. The `0x65` touch-lesson palette is a different message.
 
 See [Android evidence and failures](../../docs/chessup-android-analysis.md) and [integration/validation examples](../../docs/chessup-android-integration.md). This run did not repeat hardware verification, recover a complete physical-position decoder, or validate automatic replay completion.
 

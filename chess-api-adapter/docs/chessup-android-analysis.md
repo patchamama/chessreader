@@ -108,7 +108,7 @@ BleViewModel / BoardTestViewModel
 | Set FEN | Opcode `0x66`; first four fields plus trailing space; halfmove byte and big-endian fullmove; prefixed by payload length | `source-pass3/va/o.java:18–20`; `source-pass4/ph/d.java:575–601` |
 | Set FEN silently | Same serializer, opcode `0x6A` | `source-pass3/va/p.java:18–20`, `pa/c.java:135` |
 | Live lesson lights | `[0x8D, ...opaqueLightBytes]` | REA `live-light-packet.json`; `source-pass3/va/h.java:19–21` |
-| Live-light producer | Lesson hex strings become bytes; no RGB channel mapping is established | REA `live-light-refs.json`; `source-pass5/vd/w1.java:92–101`; `source-pass6/.../LearnViewModel.java:647–659,1677–1685` |
+| Live-light producer | Lesson hex strings become bytes; the format was later decoded on hardware, see [PROTOCOLS.md](../packages/chess-board-link/PROTOCOLS.md#lights-on-any-square-chessup-2) | REA `live-light-refs.json`; `source-pass5/vd/w1.java:92–101`; `source-pass6/.../LearnViewModel.java:647–659,1677–1685` |
 | Touch-triggered lesson colors | Opcode `0x65`, item count, four 2-bit entries packed high-to-low per byte | `source-pass3/va/g.java:29–107`; `source-pass4/.../OnTouchLessonItem.java:77–96` |
 
 Move guidance is not motorized piece movement and does not prove that a physical move has been completed. The existing FEN encoder's trailing space/counter representation agrees with the Android serializer. These observations do not justify changing the existing handshake, poll interval or ACK behavior.

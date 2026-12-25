@@ -2,6 +2,8 @@
 
 The original app sent lesson setup, move guidance and zero-filled live-light frames during “La partida de la ópera.” **This capture does not establish arbitrary RGB control.** It does distinguish app-supplied lesson positions from board reports and records the undo-related ambiguity without inventing a valid move sequence.
 
+> **Update 2026-12-25:** the payload of the `0x8D` frames was later decoded on a physical board. See [Lights on any square](../packages/chess-board-link/PROTOCOLS.md#lights-on-any-square-chessup-2). The text below keeps what this capture alone could establish.
+
 ## Context and privacy
 
 - Session: `a70-learning-20261019T133521Z`, original ChessUp app 3.1.21 / code 123 on Galaxy A70 / Android 11.

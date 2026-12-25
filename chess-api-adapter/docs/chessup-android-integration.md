@@ -42,7 +42,7 @@ const move = ChessUpProtocol.encodeChessUpMove('e2e4');
 
 `frameChessUpLiveLights(payload: Uint8Array): Uint8Array` reproduces only the recovered `[0x8D, ...payload]` constructor. It returns a new array and does not modify its input. It adds no length field or parity. Empty input produces `[0x8D]`, exactly as the constructor would; **this is not a recommendation to transmit an empty message**.
 
-This helper deliberately does not send to the board or interpret bytes as RGB. Lesson hex data, palette, square order, board mode/version and BLE MTU/fragmentation must be established before using a framed message. There is no high-level `setRgbColors` API and no change to the existing `setLeds([{square,on}])` bitmap path. The separate touch-lesson palette must not be assigned to live-light bytes by analogy.
+This helper does not send to the board or build the payload. The payload format, palette and square order were later established on hardware: see [Lights on any square](../packages/chess-board-link/PROTOCOLS.md#lights-on-any-square-chessup-2). There is no high-level `setRgbColors` API and no change to the existing `setLeds([{square,on}])` bitmap path. The separate touch-lesson palette must not be assigned to live-light bytes by analogy.
 
 ## What reading the board means today
 

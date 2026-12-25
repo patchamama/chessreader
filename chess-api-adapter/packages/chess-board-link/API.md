@@ -79,7 +79,7 @@ await board.showMove('e7e5');        // the board lights e7 and e5
 await board.setPosition(game.fen()); // after undo, new game or loading a FEN
 ```
 
-`showMove` rejects if the move is illegal in the tracked position. If the board does not accept the move, or an earlier one is still unplayed, it receives the resulting position instead and lights the misplaced squares. `showMove` and `setPosition` can therefore resolve before the pieces are in place; listen to `placement` to tell the player. `ChessUpAdapter` has no `setLeds`: the firmware offers no command for arbitrary squares.
+`showMove` rejects if the move is illegal in the tracked position. If the board does not accept the move, or an earlier one is still unplayed, it receives the resulting position instead and lights the misplaced squares. `showMove` and `setPosition` can therefore resolve before the pieces are in place; listen to `placement` to tell the player. `ChessUpAdapter` has no `setLeds` yet; the board can light any square in lesson mode, see [Lights on any square](PROTOCOLS.md#lights-on-any-square-chessup-2).
 
 ## ChessUp low-level guidance
 
