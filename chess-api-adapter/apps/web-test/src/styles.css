@@ -245,6 +245,28 @@ body {
 .moves .moveno { color: var(--muted); }
 .moves .san { min-width: 2.4em; }
 
+.physical-state, .led-controls { margin-block: 0.75rem; }
+.physical-state { border: 1px solid var(--muted); border-radius: 6px; padding: 0.75rem; }
+.physical-state h3 { margin-top: 0; }
+.physical-state input { box-sizing: border-box; width: 100%; font-family: monospace; }
+.physical-state p, .led-controls p { font-size: 0.85rem; color: var(--muted); }
+.led-controls fieldset { border: 1px solid var(--muted); border-radius: 6px; }
+.led-controls input { max-width: 100%; margin: 0.4rem; }
+.led-controls fieldset:disabled { opacity: 0.6; }
+
+/* Laboratory controls keep evidence separate from the game and display log. */
+.board-lab { margin-block: 0.75rem; padding: 0.75rem; border: 1px solid var(--border); border-radius: 6px; }
+.board-lab h3 { margin-top: 0; }
+.board-lab p { font-size: 0.85rem; }
+.board-lab code { overflow-wrap: anywhere; }
+.board-lab fieldset { margin-block: 0.7rem; border: 1px solid var(--border); }
+.board-lab fieldset:disabled { opacity: 0.6; }
+.board-lab label { display: inline-flex; flex-direction: column; gap: 0.25rem; margin: 0.3rem; max-width: 100%; }
+.board-lab input, .board-lab textarea, .board-lab select { box-sizing: border-box; max-width: 100%; }
+.board-lab textarea { min-height: 4rem; width: 18rem; }
+.board-lab button { margin: 0.3rem; }
+.board-lab [role="status"] { min-height: 1.2em; }
+
 /* Event log colours by direction/kind */
 .log-tag { display: inline-block; min-width: 4.5em; font-size: 0.62rem; text-transform: uppercase; opacity: 0.7; margin-right: 0.3rem; }
 .log-you { color: #6fcf97; }
@@ -254,3 +276,7 @@ body {
 .log-status { color: var(--muted); }
 .log-error { color: #ff6b6b; }
 .log-info { color: var(--fg); }
+
+.arrange-pieces {
+  font-weight: 600;
+}

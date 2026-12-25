@@ -1,8 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { createDefaultRegistry, type BoardAdapter } from 'chess-board-link';
+import { createDefaultRegistry, type BoardAdapter, type ConnectOptions } from 'chess-board-link';
+import { BoardConnections } from './boardConnections.js';
+import { LabRecorder } from './lab/recorder.js';
 import {
   type BoardConfig,
   type BoardSession,
+  type BoardSessionsState,
+  withoutSession,
   loadActiveBoardId,
   loadSessions,
   newSession,
@@ -18,12 +22,16 @@ import {
  */
 export function useBoardSessions() {
   const registry = useMemo(() => createDefaultRegistry(), []);
-  const [sessions, setSessions] = useState<Record<string, BoardSession>>(() => loadSessions());
-  const [activeId, setActiveId] = useState<string>(
-    () => loadActiveBoardId() ?? loadSessions()['chessnut']?.boardId ?? 'chessnut',
-  );
+  const [{ sessions, activeId }, setState] = useState<BoardSessionsState>(() => ({
+    sessions: loadSessions(), activeId: loadActiveBoardId() ?? 'chessnut',
+  }));
+  const setSessions = useCallback((update: (prev: Record<string, BoardSession>) => Record<string, BoardSession>) =>
+    setState(prev => ({ ...prev, sessions: update(prev.sessions) })), []);
+  const setActiveId = useCallback((id: string) => setState(prev => ({ ...prev, activeId: id })), []);
   // Live adapters by boardId — not serialisable, kept outside React state.
   const adapters = useRef<Record<string, BoardAdapter>>({});
+  const connections = useMemo(() => new BoardConnections(), []);
+  const recorder = useMemo(() => new LabRecorder(), []);
   const [, forceRender] = useState(0);
 
   // Persist whenever sessions or active board change.
@@ -64,26 +72,33 @@ export function useBoardSessions() {
     let a = adapters.current[boardId];
     if (!a) {
       a = registry.create(boardId);
+      // Subscribe before any connect/handshake, not when the tab UI mounts.
+      recorder.attach(a);
       adapters.current[boardId] = a;
     }
     return a;
-  }, [registry]);
+  }, [registry, recorder]);
+
+  const connectBoard = useCallback((boardId: string, options?: ConnectOptions) =>
+    connections.connect(getAdapter(boardId), options), [connections, getAdapter]);
 
   const removeSession = useCallback(
     async (boardId: string) => {
-      await adapters.current[boardId]?.disconnect().catch(() => {});
+      const adapter = adapters.current[boardId];
+      if (adapter) {
+        await connections.remove(adapter);
+        recorder.detach(adapter);
+      }
       delete adapters.current[boardId];
-      setSessions((prev) => {
-        const next = { ...prev };
-        delete next[boardId];
-        return next;
-      });
+      const fallback = registry.list().find(board => board.id !== boardId)!.id;
+      setState(prev => withoutSession(prev, boardId, fallback));
     },
-    [],
+    [registry, connections, recorder],
   );
 
   return {
     registry,
+    recorder,
     sessions,
     activeId,
     setActiveId,
@@ -91,6 +106,7 @@ export function useBoardSessions() {
     updateSession,
     updateConfig,
     getAdapter,
+    connectBoard,
     removeSession,
     forceRender: () => forceRender((n) => n + 1),
   };

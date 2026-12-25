@@ -11,6 +11,16 @@ export interface LogEntry {
   ts: string;
   text: string;
   kind: LogKind;
+  count?: number;
+}
+
+/** Collapse consecutive identical events before applying the row limit. */
+export function appendLogEntry(log: LogEntry[], entry: LogEntry): LogEntry[] {
+  const latest = log[0];
+  if (latest?.text === entry.text && latest.kind === entry.kind) {
+    return [{ ...entry, count: (latest.count ?? 1) + 1 }, ...log.slice(1)];
+  }
+  return [entry, ...log].slice(0, 120);
 }
 
 export function EventLog({ log }: { log: LogEntry[] }) {
@@ -22,7 +32,7 @@ export function EventLog({ log }: { log: LogEntry[] }) {
           <li key={i} className={`log-${e.kind}`}>
             <span className="ts">{e.ts}</span>
             <span className="log-tag">{e.kind}</span>
-            {e.text}
+            {e.text}{e.count && e.count > 1 ? ` (${e.count})` : ''}
           </li>
         ))}
       </ul>

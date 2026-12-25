@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   loadSessions,
+  withoutSession,
   newSession,
   saveSessions,
   START_FEN,
@@ -23,6 +24,18 @@ function memStorage(): Storage {
 }
 
 describe('boardStorage', () => {
+  it('removes a session and selects a valid active board atomically', () => {
+    const initial = { activeId: 'mock', sessions: { mock: newSession('mock'), dgt: newSession('dgt') } };
+    expect(withoutSession(initial, 'mock', 'chessnut')).toEqual({
+      activeId: 'dgt', sessions: { dgt: initial.sessions.dgt },
+    });
+    expect(withoutSession(initial, 'dgt', 'chessnut')).toEqual({
+      activeId: 'mock', sessions: { mock: initial.sessions.mock },
+    });
+    expect(withoutSession({ activeId: 'mock', sessions: { mock: initial.sessions.mock } }, 'mock', 'chessnut'))
+      .toEqual({ activeId: 'chessnut', sessions: {} });
+    expect(Object.keys(initial.sessions)).toEqual(['mock', 'dgt']);
+  });
   it('creates a fresh session at the starting position', () => {
     const s = newSession('chessup');
     expect(s.boardId).toBe('chessup');

@@ -20,9 +20,11 @@ export interface UseChessGame extends ChessGameState {
   legalTargets: (square: string) => string[];
   /** Whether a move would be legal without applying it. */
   isLegal: (uci: string) => boolean;
-  reset: (fen?: string) => void;
+  /** Start over and return the new FEN. */
+  reset: (fen?: string) => string;
   loadFen: (fen: string) => boolean;
-  undo: () => void;
+  /** Take back the last move, if any, and return the resulting FEN. */
+  undo: () => string;
 }
 
 function resultOf(game: Chess): GameResult {
@@ -99,6 +101,7 @@ export function useChessGame(initialFen?: string): UseChessGame {
     (fen?: string) => {
       gameRef.current = new Chess(fen);
       sync();
+      return gameRef.current.fen();
     },
     [sync],
   );
@@ -119,6 +122,7 @@ export function useChessGame(initialFen?: string): UseChessGame {
   const undo = useCallback(() => {
     gameRef.current.undo();
     sync();
+    return gameRef.current.fen();
   }, [sync]);
 
   return useMemo(

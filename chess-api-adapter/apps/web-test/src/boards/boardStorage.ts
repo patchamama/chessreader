@@ -23,6 +23,19 @@ export interface BoardSession {
   config: BoardConfig;
 }
 
+export interface BoardSessionsState {
+  sessions: Record<string, BoardSession>;
+  activeId: string;
+}
+
+/** Remove a tab and its active selection together so effects cannot recreate it. */
+export function withoutSession(state: BoardSessionsState, boardId: string, fallbackId: string): BoardSessionsState {
+  const sessions = { ...state.sessions };
+  delete sessions[boardId];
+  return { sessions, activeId: state.activeId === boardId
+    ? Object.keys(sessions)[0] ?? fallbackId : state.activeId };
+}
+
 const STORAGE_KEY = 'cbl.sessions.v1';
 const ACTIVE_KEY = 'cbl.active.v1';
 

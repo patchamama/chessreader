@@ -1,7 +1,7 @@
 {
   "name": "@chess-board-link/web-test",
   "private": true,
-  "version": "0.8.0",
+  "version": "0.9.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -13,7 +13,8 @@
     "chess-board-link": "workspace:*",
     "chess.js": "^1.0.0",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "stockfish": "19.0.2"
   },
   "devDependencies": {
     "@types/react": "^19.0.0",

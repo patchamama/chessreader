@@ -14,13 +14,15 @@ extension and open-source projects.
   of all 15 boards in the extension.
 - **`apps/web-test`** — a React 19 + Vite **play app**. Features:
   - Interactive board; moves validated by **chess.js**.
-  - Play vs a **Stockfish** bot (CDN) with adjustable skill.
+  - Play vs a **Stockfish 19** bot (lite, bundled, works offline) with adjustable skill.
   - **Progressive analysis** (depth 1→30) with a live **eval bar** + FEN, and a
     **candidate-moves** panel (MultiPV ~10): each line shows its eval and SAN,
     hovering previews it on a mini-board and highlights it on the main board,
     and the top move is clickable to play it.
   - **PGN move list** with piece glyphs; **colour-coded event log** (your moves,
-    bot, data received from / sent to the board).
+    bot, data received from / sent to the board). Consecutive events with the
+    same text and category share one row with a total count, e.g. `→ board: 21 (8)`,
+    and the latest timestamp; up to 120 rows are kept.
   - Choose **piece set** and **board colour theme**; **light/dark** mode.
   - Several boards at once (**tabs**), each with its own session; **persistence**
     across refreshes; one-click Bluetooth **reconnect**; physical-board controls
@@ -29,7 +31,7 @@ extension and open-source projects.
 ## Tech stack
 
 React 19 · TypeScript · Vite · Zustand-free local hooks · chess.js · Stockfish
-(WASM/asm.js via CDN) · Web Bluetooth / Web Serial · Vitest · pnpm workspaces ·
+(bundled single-thread WASM, GPL-3.0) · Web Bluetooth / Web Serial · Vitest · pnpm workspaces ·
 GitHub Actions + GitHub Pages.
 
 ## Getting started
@@ -57,6 +59,19 @@ then **Run demo** — it resets the Mock game, stops bot play and applies
 update without hardware or Stockfish. You can run it again; it is disabled
 while disconnected.
 
+### Board API controls
+
+- Connect is disabled while connecting or when the transport is unavailable; Mock needs no browser hardware API. Reconnect is for previously granted Bluetooth devices only.
+- **Physical board** shows the latest observed piece placement separately from the game. **Show physical state** refreshes it; **Compare with game** reports a match/mismatch without resetting the game or inventing turn/castling/history.
+- **Board LEDs** accepts squares such as `e2 e4` or `a1,h8`. **Illuminate squares** replaces the whole LED selection; **Clear LEDs** switches everything off. Controls require a connected adapter with `setLeds` (currently Chessnut, not ChessUp or Mock).
+- **ChessUp** lights each move played on screen, and moves made on the board appear on the analysis board. Connect starts from the position on screen; Undo, New game and **Send position to board** update it.
+- Active-board subscriptions are released on tab changes; background-board events do not enter the active game. Connection, removal and LED errors appear in the event log.
+- Removing a board during connection waits for the attempt to finish, then disconnects it before deleting the tab. If the browser device picker is still open, select a device or cancel the picker to let removal finish. A disconnect failure keeps the session available for retry; removal is not an immediate cancellation of pairing.
+
+## ChessUp laboratory
+
+The [ChessUp laboratory guide](docs/chessup-lab.md) explains cached square inspection, safe LED commands, complete recording exports and expected/observed confirmations. Recording is separate from the grouped screen log; square state is tracked, not a fresh sensor query.
+
 ## Scripts
 
 | Command | What it does |
@@ -76,7 +91,7 @@ while disconnected.
 |-------|--------------|-----------|
 | Chessnut Air / Pro | ✅ Live board reads | Web Bluetooth |
 | DGT e-Board | ✅ Move/position reads | Web Serial (USB) |
-| ChessUp | 🧪 Move events (verified from source) | Web Bluetooth |
+| ChessUp | ✅ Two-way moves; the board lights app moves | Web Bluetooth |
 | iChessOne | 🧪 Position reads (verified from source) | Web Bluetooth |
 | Mock | ✅ Dev/demo, no hardware | — |
 | GoChess, Millennium, Certabo, … | ⏳ Documented, not ported | BLE / USB |
