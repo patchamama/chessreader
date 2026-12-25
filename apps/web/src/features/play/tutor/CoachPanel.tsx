@@ -3,8 +3,10 @@ import { Chess } from 'chess.js'
 import type { CueBoard } from '../../library/narration/cueStyles'
 import { playLine } from '../../../shared/chess/playLine'
 import { localSan } from '../pieceAnalysis'
-import { AIDS, usePlayPrefs } from '../playPrefs'
+import { usePlayPrefs } from '../playPrefs'
+import { AidButtons } from './AidButtons'
 import { CandidateCard } from './CandidateCard'
+import { PRIMARY } from './coachStyles'
 import { COACH_TEXT } from './coachText'
 import { HoverMove } from './HoverMove'
 import { TutorText } from './TutorText'
@@ -12,7 +14,6 @@ import type { Coach, FollowedTrap } from './useCoach'
 
 type Side = 'white' | 'black'
 const START = new Chess().fen()
-const PRIMARY = 'rounded-lg bg-[#ffd23d] px-3 py-1.5 text-sm font-semibold text-[#14292c] hover:bg-[#ffc400]'
 const SECONDARY = 'rounded-lg border border-white/40 px-3 py-1.5 text-sm font-semibold text-white hover:bg-white/10'
 
 /** The trap being followed: the moves made so far; those to come stay hidden. */
@@ -46,7 +47,6 @@ export function CoachPanel({ coach, fen, lang, orientation, myTurn, onCue, onPla
   const t = COACH_TEXT[lang].ui
   const { question, answer, asking, held, cards, best } = coach
   const said = (text: string) => <TutorText text={text} fen={fen} lang={lang} orientation={orientation} onCue={onCue} />
-  const aidButton = (on: boolean) => `rounded-lg px-2.5 py-1 text-xs font-semibold ${on ? 'bg-white text-[#113a40]' : 'border border-white/40 text-white hover:bg-white/10'}`
   return (
     <section aria-label={t.coach} className="rounded-2xl bg-[#113a40] p-4 text-white">
       <div className="flex items-baseline justify-between gap-2">
@@ -78,15 +78,8 @@ export function CoachPanel({ coach, fen, lang, orientation, myTurn, onCue, onPla
 
       {coach.following && <TrapTrack follow={coach.following} lang={lang} orientation={orientation} />}
 
-      <div role="group" aria-label={t.aids} className="mt-3 border-t border-white/20 pt-3">
-        <p className="mb-1.5 text-xs text-white/80">{t.aids}</p>
-        <div className="flex flex-wrap gap-1.5">
-          {AIDS.map((id) => {
-            const on = aids.includes(id)
-            return <button key={id} type="button" aria-pressed={on} className={aidButton(on)} onClick={() => set({ aids: on ? aids.filter((x) => x !== id) : AIDS.filter((x) => x === id || aids.includes(x)) })}>{t.aid[id]}</button>
-          })}
-          <button type="button" aria-pressed={coach.allAids} className={aidButton(coach.allAids)} onClick={() => set({ aids: coach.allAids ? ['question'] : [...AIDS] })}>{t.all}</button>
-        </div>
+      <div className="mt-3 border-t border-white/20 pt-3">
+        <AidButtons lang={lang} />
         <label className="mt-2 flex items-center gap-1.5 text-xs text-white/90">
           <input type="checkbox" checked={brake} onChange={(e) => { coach.release(); set({ brake: e.target.checked }) }} />{t.brakeOption}
         </label>

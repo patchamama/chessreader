@@ -63,6 +63,34 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals())
 
 describe('the tutor board of the Play page', () => {
+  it('shows the coach before the first game, and starts one with it', async () => {
+    useSettingsStore.setState({ playIdeas: false })
+    render(<PlayPage />)
+    await flush()
+    expect(coach()).toHaveTextContent('asks you before it tells you')
+    fireEvent.click(within(coach()).getByRole('button', { name: 'All 4' }))
+    expect(usePlayPrefs.getState().aids).toEqual(['question', 'zone', 'arrow', 'move'])
+    fireEvent.click(within(coach()).getByRole('button', { name: 'Play with the coach' }))
+    await flush()
+    expect(usePlayStore.getState().status).not.toBe('idle')
+    expect(useSettingsStore.getState().playIdeas).toBe(true)
+    expect(coach()).toHaveTextContent('Moves to consider')
+  })
+
+  it('offers to bring the coach back when the ideas are off during a game', async () => {
+    useSettingsStore.setState({ playIdeas: false })
+    await open()
+    expect(coach()).not.toHaveTextContent('Moves to consider')
+    fireEvent.click(within(coach()).getByRole('button', { name: 'Turn the coach on' }))
+    await flush()
+    expect(coach()).toHaveTextContent('Moves to consider')
+  })
+
+  it('has no coach between two people at one board', async () => {
+    await open('human')
+    expect(screen.queryByRole('region', { name: 'Coach' })).toBeNull()
+  })
+
   it('asks a question; the cards wait for the answer, given by touching the board (S3)', async () => {
     await open()
     expect(coach()).toHaveTextContent('cannot move freely')
@@ -194,10 +222,10 @@ describe('the tutor board of the Play page', () => {
     expect(screen.queryByRole('region', { name: 'Coach' })).toBeNull()
     expect(screen.queryByRole('group', { name: 'Board layers' })).toBeNull()
   })
-  it('switching the ideas off hides the coach', async () => {
+  it('switching the ideas off rests the coach', async () => {
     useSettingsStore.setState({ playIdeas: false })
     await open()
-    expect(screen.queryByRole('region', { name: 'Coach' })).toBeNull()
+    expect(coach()).toHaveTextContent('The coach is off in this game.')
   })
   it('the moves played: in line or by move, remembered (S7)', async () => {
     await open()

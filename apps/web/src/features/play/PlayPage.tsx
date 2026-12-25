@@ -33,6 +33,7 @@ import { ideaCues } from './ideaCues'
 import { analyseMoves, analyseSans, describePiece, formatScore, localSan, precomputeHints, type PieceMove } from './pieceAnalysis'
 import { useCoach } from './tutor/useCoach'
 import { useCoachVoice } from './tutor/useCoachVoice'
+import { CoachInvite } from './tutor/CoachInvite'
 import { CoachPanel } from './tutor/CoachPanel'
 import { LayerBar } from './tutor/LayerBar'
 import { GameHistory } from './tutor/GameHistory'
@@ -356,6 +357,13 @@ export default function PlayPage() {
     </div>
   )
   const collapsed = prefs.configCollapsed
+  const startGame = () => {
+    setSelected(null)
+    const side = color === 'random' ? (Math.random() < 0.5 ? 'white' : 'black') : color
+    p.start({ mode, color: side, strength, lang, token: token.trim(), ...(online ? { clock } : {}), ...(mode === 'lichess-bot' ? { bot } : {}), ...(mode === 'server' ? { serverEngine } : {}) })
+  }
+  const inGame = p.status === 'playing' || p.status === 'thinking'
+  const invited = inGame ? !settings.playIdeas && p.mode !== 'human' : p.status === 'idle' && mode !== 'human'
 
   return (
     <div className={`mx-auto grid ${pageWidth} grid-cols-1 gap-4 px-4 py-6 md:grid-cols-[minmax(0,520px)_minmax(0,1fr)] md:grid-rows-[auto_1fr]`}>
@@ -397,6 +405,7 @@ export default function PlayPage() {
           </button>
         </div>
         {coachOn && <CoachPanel coach={coach} fen={p.fen} lang={lang} orientation={orientation} myTurn={myTurn} onCue={setHover} onPlay={(from, to, promotion) => { setSelected(null); setHover(null); p.move(from, to, promotion) }} />}
+        {invited && <CoachInvite lang={lang} playing={inGame} disabled={!inGame && online && !token.trim()} onStart={() => { settings.set({ playIdeas: true }); if (!inGame) startGame() }} />}
         {p.status === 'over' && settings.playIdeas && p.mode !== 'human' && <KeyMoments sans={p.sans} judgements={p.judgements} me={p.color} lang={lang} kinds={t.kinds} />}
         {!collapsed && (
           <div id="play-config" className="flex flex-col gap-3">
@@ -496,11 +505,7 @@ export default function PlayPage() {
           <button
             className="rounded bg-blue-600 px-3 py-1 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
             disabled={online && !token.trim()}
-            onClick={() => {
-              setSelected(null)
-              const side = color === 'random' ? (Math.random() < 0.5 ? 'white' : 'black') : color
-              p.start({ mode, color: side, strength, lang, token: token.trim(), ...(online ? { clock } : {}), ...(mode === 'lichess-bot' ? { bot } : {}), ...(mode === 'server' ? { serverEngine } : {}) })
-            }}
+            onClick={startGame}
           >
             {t.start}
           </button>

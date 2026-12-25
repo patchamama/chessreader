@@ -21,6 +21,7 @@ interface Texts {
   idea: { opening: (name: string) => string; trap: (name: string) => string; castle: string; active: string; solid: string }
   risk: { best: string; close: string; cost: (pawns: string) => string; trap: (pawns: string) => string }
   ui: {
+    invite: string; inviteStart: string; off: string; turnOn: string
     coach: string; yourTurn: string; waiting: string; thinking: string; aids: string; aid: Record<'question' | 'zone' | 'arrow' | 'move', string>; all: string
     layersLabel: string; ifAllowed: string; cards: string; hidden: string; show: string; play: (san: string) => string; follow: string; line: string; hideLine: string; theMove: string
     brakeTitle: string; brakeText: (san: string, reply: string) => string; brakeBack: string; brakeGo: string; brakeOption: string
@@ -68,6 +69,7 @@ export const COACH_TEXT: Record<Lang, Texts> = {
     idea: { opening: (n) => `Leads to a known opening: ${n}.`, trap: (n) => `Sets up ${n}.`, castle: 'The king to safety and the rook into play.', active: 'Takes the initiative.', solid: 'Improves the position without weakening it.' },
     risk: { best: 'Risk: none. The best move for the engine.', close: 'Risk: low. Almost as good as the best move.', cost: (p) => `Risk: gives up ${p} pawns against the best move.`, trap: (p) => `Risk: if the opponent answers well, you give up ${p} pawns.` },
     ui: {
+      invite: 'A coach that asks you before it tells you. During the game it shows dangers, attacks, traps and a plan on the board, and holds your blunders.', inviteStart: 'Play with the coach', off: 'The coach is off in this game.', turnOn: 'Turn the coach on',
       coach: 'Coach', yourTurn: 'Your turn', waiting: 'The opponent is thinking. What would you play in their place?', thinking: 'Looking for moves worth considering…',
       aids: 'Help on the board: one, several or all four', aid: { question: 'Question', zone: 'Area', arrow: 'Arrow', move: 'Move' }, all: 'All 4',
       layersLabel: 'Board layers', ifAllowed: 'if the opponent allows it', cards: 'Moves to consider', hidden: 'They appear when you answer, so that you think first.', show: 'Show them now', play: (m) => `Play ${m}`, follow: 'Follow this plan', line: 'See the line', hideLine: 'Hide the line', theMove: 'The move:',
@@ -106,6 +108,7 @@ export const COACH_TEXT: Record<Lang, Texts> = {
     idea: { opening: (n) => `Entra en una apertura conocida: ${n}.`, trap: (n) => `Prepara ${n}.`, castle: 'El rey a salvo y la torre en juego.', active: 'Toma la iniciativa.', solid: 'Mejora la posición sin debilitarla.' },
     risk: { best: 'Riesgo: ninguno. La mejor según el motor.', close: 'Riesgo: bajo. Casi tan buena como la mejor.', cost: (p) => `Riesgo: cede ${p} peones frente a la mejor.`, trap: (p) => `Riesgo: si el rival responde bien, cedes ${p} peones.` },
     ui: {
+      invite: 'Un entrenador que pregunta antes de decirte la jugada. Durante la partida muestra peligros, ataques, celadas y un plan en el tablero, y te frena antes de un error grave.', inviteStart: 'Jugar con el entrenador', off: 'El entrenador está apagado en esta partida.', turnOn: 'Encender el entrenador',
       coach: 'Entrenador', yourTurn: 'Tu turno', waiting: 'El rival está pensando. ¿Qué jugarías en su lugar?', thinking: 'Buscando jugadas para considerar…',
       aids: 'Ayudas en el tablero: activa una, varias o las cuatro', aid: { question: 'Pregunta', zone: 'Zona', arrow: 'Flecha', move: 'Jugada' }, all: 'Las 4',
       layersLabel: 'Capas del tablero', ifAllowed: 'si el rival lo permite', cards: 'Jugadas para considerar', hidden: 'Aparecen cuando respondas. Así primero piensas tú.', show: 'Mostrarlas ya', play: (m) => `Jugar ${m}`, follow: 'Seguir este plan', line: 'Ver línea', hideLine: 'Ocultar línea', theMove: 'La jugada:',
@@ -144,6 +147,7 @@ export const COACH_TEXT: Record<Lang, Texts> = {
     idea: { opening: (n) => `Führt in eine bekannte Eröffnung: ${n}.`, trap: (n) => `Bereitet ${n} vor.`, castle: 'Der König in Sicherheit, der Turm im Spiel.', active: 'Ergreift die Initiative.', solid: 'Verbessert die Stellung, ohne sie zu schwächen.' },
     risk: { best: 'Risiko: keines. Der beste Zug der Engine.', close: 'Risiko: gering. Fast so gut wie der beste Zug.', cost: (p) => `Risiko: gibt ${p} Bauern gegenüber dem besten Zug ab.`, trap: (p) => `Risiko: antwortet der Gegner gut, gibst du ${p} Bauern ab.` },
     ui: {
+      invite: 'Ein Coach, der fragt, bevor er dir den Zug verrät. Während der Partie zeigt er Gefahren, Angriffe, Fallen und einen Plan auf dem Brett und hält dich vor groben Fehlern auf.', inviteStart: 'Mit dem Coach spielen', off: 'Der Coach ist in dieser Partie aus.', turnOn: 'Coach einschalten',
       coach: 'Coach', yourTurn: 'Du bist am Zug', waiting: 'Der Gegner denkt. Was würdest du an seiner Stelle spielen?', thinking: 'Suche interessante Züge…',
       aids: 'Hilfen auf dem Brett: eine, mehrere oder alle vier', aid: { question: 'Frage', zone: 'Bereich', arrow: 'Pfeil', move: 'Zug' }, all: 'Alle 4',
       layersLabel: 'Ebenen des Bretts', ifAllowed: 'wenn der Gegner es zulässt', cards: 'Züge zum Abwägen', hidden: 'Sie erscheinen, wenn du antwortest. So denkst du zuerst.', show: 'Jetzt zeigen', play: (m) => `${m} spielen`, follow: 'Diesem Plan folgen', line: 'Variante zeigen', hideLine: 'Variante ausblenden', theMove: 'Der Zug:',
