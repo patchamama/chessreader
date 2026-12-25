@@ -30,6 +30,7 @@
 // than 3 times longer is not written; it goes to the review file (default
 // <comments.sqlite>.review.jsonl, appended) with its problems, like every
 // other proposal, for a human to check.
+import { withoutEngineDump, withoutHangingNumber } from './commentText.mjs'
 import { appendFileSync, existsSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { pathToFileURL } from 'node:url'
@@ -108,14 +109,7 @@ const SIDES = {
   fr: 'Call the players "les Blancs" and "les Noirs".',
 }
 
-/** A line of engine output pasted into the book ("Stockfish 14 eval: [+0.06] 12 ♕g3 g6 …") up to where the prose starts. */
-const ENGINE_DUMP = /(?:Stockfish|Komodo|Lc0|Leela|Houdini|Fritz)\s*[\d.]*\s*eval:\s*\[[^\]]*\](?:\s*(?:\d+\s*(?:\.{1,3}|…)?|(?:[♔♕♖♗♘♚♛♜♝♞KQRBN]?[a-h]?[1-8]?x?[a-h][1-8](?:=?[♕♖♗♘QRBN])?|O-O(?:-O)?)[+#]?[!?]*(?=\s|$|[…\d])))*\s*/g
-
-/** The comment without the engine lines somebody added to the book. */
-export const withoutEngineDump = (text) => text.replace(ENGINE_DUMP, '').trim()
-
-/** A move number left hanging at the end, whose move is the next one of the book ("… a peón de más. 32…"). */
-export const withoutHangingNumber = (text) => text.replace(/([.!?:;,)”"»\]])\s*\d{1,3}\s*(?:\.{1,3}|…)?\s*$/, '$1').trim()
+export { withoutEngineDump, withoutHangingNumber }
 
 /**
  * v3 (measured against v2 on hosted models, see README): the comment must teach
@@ -299,6 +293,8 @@ async function complete(prompt, llmConfig) {
     response_format: { type: 'json_object' },
     // A reasoning model may spend the whole answer thinking and return nothing.
     ...(reasoning ? { reasoning_effort: reasoning } : {}),
+    // GLM goes on thinking with an effort of "none": it has a switch of its own.
+    ...(reasoning === 'none' && /glm/i.test(model) ? { chat_template_kwargs: { enable_thinking: false } } : {}),
     messages: [{ role: 'system', content: prompt.system }, { role: 'user', content: prompt.user }, ...(prompt.more ?? [])],
   })
   for (let attempt = 0; ; attempt++) {

@@ -1398,7 +1398,7 @@ export function extractPlayers(text: string): Players {
   const tag = (name: string) => new RegExp(`\\[${name} "([^"]+)"\\]`).exec(text)?.[1] ?? null;
   const clean = (s: string | null | undefined) => {
     const v = (s ?? '').trim().replace(/[.;]+$/, '');
-    return v && v !== '?' ? v : null;
+    return v && v !== '?' && !/[♔-♟]/.test(v) ? v : null;
   };
   if (tag('White') || tag('Black')) return { white: clean(tag('White')), black: clean(tag('Black')) };
   const label = (re: string) => new RegExp(`^\\s*(?:${re})\\s*:\\s*(.+)$`, 'mi').exec(text)?.[1];
@@ -1408,9 +1408,11 @@ export function extractPlayers(text: string): Players {
   const firstMove = text.search(/(?:^|\s)1\.\s*[a-hNBRQKO♔-♟]/);
   const heading = (firstMove >= 0 ? text.slice(0, firstMove) : text.slice(0, 300)).split('\n').filter((l) => l.trim());
   const NAME = "[A-ZÁÉÍÓÚÑÄÖÜ][\\p{L}.'’-]*(?: +[A-ZÁÉÍÓÚÑÄÖÜ][\\p{L}.'’-]*){0,3}";
+  // "Defensa Caro-Kann", "Match Ucrania-Rusia": an opening or an event, not two players.
+  const NOT_NAME = /^(?:Defensa|Apertura|Gambito|Contragambito|Variante|Sistema|Ataque|Campeonato|Torneo|Match|Copa|Olimpiada|Interzonal|Defen[cs]e|Opening|Gambit|Variation|System|Attack|Championship|Tournament|Verteidigung|Er[öo]ffnung|Variante|Turnier|Partida|Game|Partie|Diagrama?)(?!\p{L})/u;
   for (const line of heading.reverse()) {
     const m = new RegExp(`(${NAME})\\s+(?:[–—-]|vs\\.?|contra)\\s+(${NAME})`, 'u').exec(line);
-    if (m) return { white: clean(m[1]), black: clean(m[2]) };
+    if (m && !NOT_NAME.test(m[1])) return { white: clean(m[1]), black: clean(m[2]) };
   }
   return { white: null, black: null };
 }

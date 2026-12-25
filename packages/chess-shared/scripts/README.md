@@ -70,7 +70,19 @@ Reads the manifest and writes the database and its static files.
   skipped, longer than 700 are cut at a sentence end. A game needs 10 main-line
   half-moves; a line stops at an illegal move. `g/<id>.json` holds the game's
   PGN with its comments.
-- **Books** (`.txt`) are read with the game recogniser, as before.
+- **Books** (`.txt`) are read with the game recogniser. What the book leaves around
+  a remark is taken off (`commentText.mjs`): pasted engine lines, the number of the
+  next move, the comma of the move before. A line that only credits the annotator
+  or gives the result is no comment.
+- **Players** come from the heading of the game. `--originals <originals.json>`
+  names the games a book leaves unnamed, by their moves; the file is made from a
+  collection of PGN files:
+
+  ```sh
+  python3 -I scripts/name_games.py <pgn-dir> <db-dir> originals.json   # after a first build
+  node scripts/build-comment-db.mjs manifest.json <db-dir> --originals originals.json
+  ```
+
 - **Translations** (`comment_translations`, written by `translate-comments.mjs`)
   survive a rebuild: the rows of `<out-dir>/comments.sqlite` (or of
   `--translations <comments.sqlite>`) are matched to the rebuilt comments by
@@ -137,8 +149,30 @@ Measured on 14 comments (8 Lichess, 6 books), Apple GPU, models kept loaded
 | translategemma:27b | – | 5–6.5 s, 100 % | best terminology ("clavada", "Fesselung"); chosen to translate |
 | translategemma:12b | – | 4.6 s | rejected: gender and terminology errors |
 
-Standardising uses gpt-oss with the v2 prompt (the v3 prompt with examples
-lost moves with it). Throughput is bound by the GPU: about 450 comments an hour.
+Standardising with a local model uses gpt-oss with the v2 prompt (a prompt with
+examples lost moves with it). Throughput is bound by the GPU: about 450 comments an hour.
+
+#### v3: hosted models, and doing the old texts again
+
+```sh
+LLM_API_KEY=... node scripts/translate-comments.mjs <comments.sqlite> --v3 --redo --universal \
+  --phase normalize --base-url http://localhost:4000/v1 --model nan/deepseek-v4-flash \
+  --reasoning none --concurrency 8 --delay-ms 0
+```
+
+- `--v3` cuts the engine lines pasted into a book ("Stockfish 14 eval: …") and
+  a move number left hanging at the end, asks for a text that is true for any
+  reader of the position, and looks for what still ties it to its game: a
+  player named other than as the author of an opinion, a reference to the book,
+  "White" in a Spanish text. When something is left, or a move is lost or added,
+  the model is asked once more, naming it.
+- `--redo` rewrites comments that already have a universal text and removes their
+  translations, made from the old one: run `--phase translate` afterwards. A
+  stopped run goes on where it was (it reads the review file). Work on a copy
+  of the database.
+- `--reasoning none` for models that think: they may spend the answer thinking.
+
+RESULTS_TABLE
 
 ### Publishing to the sample repository
 

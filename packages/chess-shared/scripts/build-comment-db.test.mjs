@@ -405,3 +405,48 @@ describe.skipIf(!built)('build-comment-db translations', () => {
     expect(JSON.parse(readFileSync(join(out, 'comments-index/meta.json'), 'utf8'))).toMatchObject({ total: 0, pages: 0 })
   })
 })
+
+describe.skipIf(!built)('build-comment-db: what the book leaves around a remark', () => {
+  const TEXT = [
+    'Partida 7',
+    'P. MORPHY - DUKE OF BRUNSWICK',
+    'París, 1858',
+    '1 e4 e5 2 Nf3 d6 3 d4 Bg4 4 dxe5 Bxf3 5 Qxf3 dxe5 6 Bc4 Nf6 7 Qb3 Qe7 8 Nc3 c6 9 Bg5',
+    'Stockfish 14 eval: [+1.90] 9 Bg5 b5 10 Nxb5 White develops with tempo and keeps the black queen tied to the defence of f7.',
+    '9...b5 10 Nxb5 cxb5 11 Bxb5+ Nbd7 12 O-O-O Rd8',
+  ].join('\n')
+  const build = (d, args = []) => {
+    const run = spawnSync(process.execPath, [SCRIPT, join(d, 'manifest.json'), join(d, 'out'), ...args], { encoding: 'utf8' })
+    if (run.status !== 0) throw new Error(run.stderr || run.stdout)
+    const db = new DatabaseSync(join(d, 'out', 'comments.sqlite'))
+    const got = { comments: db.prepare('SELECT hash, text, hidden_at FROM position_comments').all(), games: db.prepare('SELECT white, black, label FROM comment_games').all() }
+    db.close()
+    return got
+  }
+  let d
+  beforeAll(() => {
+    d = mkdtempSync(join(tmpdir(), 'comment-db-clean-'))
+    writeFileSync(join(d, 'b.txt'), TEXT)
+    writeFileSync(join(d, 'credits.pgn'), PGN.replace('8... c6', '8... c6 {Annotated by IM Somebody https://lichess.org/@/somebody}'))
+    writeFileSync(join(d, 'manifest.json'), JSON.stringify([{ file: 'b.txt', title: 'B', lang: 'en' }, { file: 'credits.pgn', title: 'S', lang: 'en', kind: 'lichess' }]))
+  })
+  afterAll(() => rmSync(d, { recursive: true, force: true }))
+
+  it('stores the words of the author, the players of the heading and no credits', () => {
+    const { comments, games } = build(d)
+    const texts = comments.map((c) => c.text)
+    expect(texts).toContain('White develops with tempo and keeps the black queen tied to the defence of f7.')
+    expect(texts.join(' ')).not.toMatch(/eval:|Annotated by/)
+    expect(games[0].white).toMatch(/MORPHY/i)
+    expect(games[0].black).toMatch(/BRUNSWICK/i)
+  })
+
+  it('names a game the book leaves unnamed with --originals, and never over the names printed', () => {
+    const MOVES = 'e4 e5 Nf3 d6 d4 Bg4 dxe5 Bxf3 Qxf3 dxe5 Bc4 Nf6 Qb3 Qe7 Nc3 c6 Bg5 b5 Nxb5 cxb5 Bxb5+ Nbd7 O-O-O Rd8'
+    writeFileSync(join(d, 'o.json'), JSON.stringify({ [MOVES]: { white: 'Morphy, Paul', black: 'Allies' } }))
+    expect(build(d, ['--originals', join(d, 'o.json')]).games[0].black).toMatch(/BRUNSWICK/i)
+    writeFileSync(join(d, 'b.txt'), TEXT.split('\n').slice(3).join('\n'))
+    expect(build(d).games[0].white).toBeNull()
+    expect(build(d, ['--originals', join(d, 'o.json')]).games[0]).toMatchObject({ white: 'Paul Morphy', black: 'Allies' })
+  })
+})

@@ -2,7 +2,7 @@
 // writers) said about each position of their games.
 //
 // Usage:
-//   node scripts/build-comment-db.mjs <manifest.json> <out-dir> [--errata <errata-dir>] [--translations <comments.sqlite>]
+//   node scripts/build-comment-db.mjs <manifest.json> <out-dir> [--errata <errata-dir>] [--translations <comments.sqlite>] [--originals <originals.json>]
 //
 // manifest.json: [{ "file": "kasparov3.txt", "title": "Mis geniales predecesores III",
 //                   "author": "Garry Kasparov", "lang": "es", "kind": "book" },
@@ -28,6 +28,9 @@
 // position and original text, stored again and written to the static outputs
 // as `translations: { es: "…", … }` (only on comments that have some).
 //
+// --originals <originals.json>: who played the games a book leaves unnamed, by their
+// moves (written by scripts/name_games.py). A name printed in the book always wins.
+//
 // Hidden comments: the comment_tombstones (position hash, sha256 of the text) of that same
 // database mark those comments hidden: they stay in the new comments.sqlite (hidden_at set, with
 // their translations) but never reach p/, g/ or comments-index/. The tombstones are carried over.
@@ -52,7 +55,9 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { createHash } from 'node:crypto';
 import { join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { recognizeGames, extractPositionComments, extractPlayers, treeToPgn, spanishToEnglish, positionHash, positionKey } from '../dist/index.js';
+import { recognizeGames, extractPositionComments, extractPlayers, parseGameHeader, treeToPgn, spanishToEnglish, positionHash, positionKey } from '../dist/index.js';
+import { cleanBookComment, isCredit } from './commentText.mjs';
+import { headingLines, readGameHeading } from './gameDbExtract.mjs';
 import { applyErrata, errataFor, loadErrata } from './errata.mjs';
 import { cleanGamePgn, pgnPositionComments, splitPgnGames } from './pgnComments.mjs';
 
@@ -61,13 +66,22 @@ const errataAt = args.indexOf('--errata');
 const errataDir = errataAt >= 0 ? args.splice(errataAt, 2)[1] : null;
 const translationsAt = args.indexOf('--translations');
 const translationsDb = translationsAt >= 0 ? args.splice(translationsAt, 2)[1] : null;
+const originalsAt = args.indexOf('--originals');
+const originalsPath = originalsAt >= 0 ? args.splice(originalsAt, 2)[1] : null;
 const [manifestPath, outDir] = args;
-if (!manifestPath || !outDir || (errataAt >= 0 && !errataDir) || (translationsAt >= 0 && !translationsDb)) {
-  console.error('usage: node scripts/build-comment-db.mjs <manifest.json> <out-dir> [--errata <errata-dir>] [--translations <comments.sqlite>]');
+if (!manifestPath || !outDir || (errataAt >= 0 && !errataDir) || (translationsAt >= 0 && !translationsDb) || (originalsAt >= 0 && !originalsPath)) {
+  console.error('usage: node scripts/build-comment-db.mjs <manifest.json> <out-dir> [--errata <errata-dir>] [--translations <comments.sqlite>] [--originals <originals.json>]');
   process.exit(1);
 }
 const errata = errataDir ? loadErrata(errataDir) : new Map();
 let errataApplied = 0;
+const originals = originalsPath ? JSON.parse(readFileSync(originalsPath, 'utf8')) : {};
+let namedByMoves = 0;
+const LETTER = { '♔': 'K', '♕': 'Q', '♖': 'R', '♗': 'B', '♘': 'N', '♚': 'K', '♛': 'Q', '♜': 'R', '♝': 'B', '♞': 'N' };
+/** The key of a game in originals.json: its main line in plain SAN, as name_games.py writes it. */
+const lineKey = (tree) => tree.mainline.map((id) => tree.nodes.get(id).san.replace(/[♔-♟]/g, (c) => LETTER[c] ?? c).replace(/[!?]+$/, '').replace(/0-0-0/, 'O-O-O').replace(/0-0/, 'O-O')).join(' ');
+/** "Nimzowitsch, Aaron" → "Aaron Nimzowitsch". */
+const plainName = (name) => name.replace(/^([^,]+),\s*(.+)$/, '$2 $1').trim();
 const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
 const base = manifestPath.replace(/[^/]*$/, '') || '.';
 const PAGE_SIZE = 2000; // comments per comments-index page
@@ -150,13 +164,14 @@ let total = 0;
 /**
  * Stores one comment of a game: the database row, its comments-index entry and
  * its shard entry, with its translations when an earlier database had some.
- * c: { key, hash, ply, move, san, lang, text }.
+ * c: { key, hash, ply, move, san, lang, text, printed }: `printed` is the text
+ * before cleaning, by which an older database may know it.
  */
 function addComment(c, { gameId, sourceId, label, players, chapter }) {
-  const tomb = tombstones.get(`${c.hash}\u0000${sha256(c.text)}`);
+  const tomb = tombstones.get(`${c.hash}\u0000${sha256(c.text)}`) ?? tombstones.get(`${c.hash}\u0000${sha256(c.printed ?? c.text)}`);
   const info = insComment.run(c.hash, c.key, gameId, c.ply, c.move, c.san, c.lang, c.text, chapter, tomb ? (tomb[2] ?? 'hidden') : null);
   const id = Number(info.lastInsertRowid);
-  const kept = translations.get(`${c.key}\u0000${c.text}`);
+  const kept = translations.get(`${c.key}\u0000${c.text}`) ?? translations.get(`${c.key}\u0000${c.printed ?? c.text}`);
   const extra = {};
   if (kept) {
     for (const [lang, text] of kept) insTranslation.run(id, lang, text);
@@ -182,7 +197,8 @@ function addPgnSource(entry, sourceId, raw) {
   let gameNo = 0;
   let count = 0;
   for (const game of splitPgnGames(raw)) {
-    const { tags, moves, comments } = pgnPositionComments(game);
+    const { tags, moves, comments: all } = pgnPositionComments(game);
+    const comments = all.filter((c) => !isCredit(c.text));
     if (moves < MIN_PGN_PLIES) continue;
     gameNo++;
     if (comments.length === 0) continue;
@@ -259,10 +275,16 @@ manifest.forEach((entry, sourceIndex) => {
       if (game.tree.mainline.length < 10) { prevEnd = game.charEnd; continue; }
       gameNo++;
       const gameId = `${sourceId}-${gameNo}`;
-      const players = extractPlayers(chunk.header + '\n' + body.slice(prevEnd, game.charStart + 1));
+      const before = chunk.header + '\n' + body.slice(prevEnd, game.charStart + 1);
+      const named = extractPlayers(before);
+      const headed = named.white && named.black ? null : readGameHeading(headingLines(body.slice(Math.max(prevEnd, game.charStart - 600), game.charStart)), parseGameHeader);
+      let players = headed?.white && headed.black ? { white: headed.white, black: headed.black } : named;
+      const original = players.white && players.black ? null : originals[lineKey(game.tree)];
+      if (original?.white && original.black) { players = { white: plainName(original.white), black: plainName(original.black) }; namedByMoves++; }
       const prevGameEnd = prevEnd;
       prevEnd = game.charEnd;
-      const comments = extractPositionComments(body, game, { lang: entry.lang });
+      const comments = extractPositionComments(body, game, { lang: entry.lang })
+        .map((c) => ({ ...c, printed: c.text, text: cleanBookComment(c.text) })).filter((c) => /\p{L}/u.test(c.text) && !isCredit(c.text));
       if (comments.length === 0) continue;
       // Books name a game by a heading line before it: "M. Botvinnik - M. Tal", "Partida 12".
       const heading = body.slice(Math.max(prevGameEnd, game.charStart - 400), game.charStart).split('\n').map((l) => l.trim())
@@ -275,7 +297,7 @@ manifest.forEach((entry, sourceIndex) => {
       for (const c of comments) {
         // The move as written in the game (a game set up from a FEN keeps its numbering), else from the ply.
         const move = c.moveNumber ?? Math.ceil(c.ply / 2);
-        addComment({ key: c.key, hash: c.hash, ply: c.ply, move, san: c.san, lang: c.lang, text: c.text },
+        addComment({ key: c.key, hash: c.hash, ply: c.ply, move, san: c.san, lang: c.lang, text: c.text, printed: c.printed },
           { gameId, sourceId, label, players, chapter: chunk.chapter });
         count++;
       }
@@ -296,4 +318,4 @@ writeFileSync(join(outDir, 'comments-index', 'meta.json'), JSON.stringify({ vers
 for (const [prefix, shard] of shards) writeFileSync(join(outDir, 'p', `${prefix}.json`), JSON.stringify(shard));
 writeFileSync(join(outDir, 'index.json'), JSON.stringify({ version: 1, built: new Date().toISOString(), hash: 'fnv1a64(fen without move counters)', shard: 'p/<first 2 hex>.json', games: 'g/<id>.json', minPly: MIN_PLY, total: total - hiddenCount, errata: errataApplied, ...(translated ? { translations: translated } : {}), sources }, null, 1));
 db.close();
-console.log(`total ${total - hiddenCount} comments in ${shards.size} shards, ${errataApplied} errata corrections applied${translated ? `, ${translated} translations kept` : ''}${hiddenCount ? `, ${hiddenCount} hidden comments kept out of the static files` : ''}`);
+console.log(`total ${total - hiddenCount} comments in ${shards.size} shards, ${errataApplied} errata corrections applied${namedByMoves ? `, ${namedByMoves} games named by their moves` : ''}${translated ? `, ${translated} translations kept` : ''}${hiddenCount ? `, ${hiddenCount} hidden comments kept out of the static files` : ''}`);

@@ -350,6 +350,13 @@ describe('v3: asking again and doing it over', () => {
     expect(calls[1].body.messages.at(-1).content).toContain('next note')
     expect(summary).toMatchObject({ accepted: 1, rejected: 0 })
     expect(review()).toHaveLength(1)
+    expect(calls[0].body.chat_template_kwargs).toBeUndefined()
+  })
+
+  it('turns the thinking of GLM off with its own switch', async () => {
+    const { calls, fetchImpl } = endpoint(() => JSON.stringify({ text: 'After 12...♘b6 the knight eyes c4 and d5.' }))
+    await run({ ...V3, model: 'nan/glm5.3-flash', reasoning: 'none' }, fetchImpl)
+    expect(calls[0].body.chat_template_kwargs).toEqual({ enable_thinking: false })
   })
 
   it('--redo writes the text again, drops its old translations and does not repeat a comment already redone', async () => {
