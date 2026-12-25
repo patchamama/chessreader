@@ -23,7 +23,14 @@ export interface ConnectOptions {
    * to without showing the picker (one-click reconnect after a refresh).
    */
   deviceId?: string;
+  /** Full FEN to start from, on boards that track the position. Default: start position. */
+  fen?: string;
+  /** Which side the app plays, on boards that need to know. See {@link RemoteSide}. */
+  remoteSide?: RemoteSide;
 }
+
+/** Side whose moves come from the app; `none` lets both sides be played on the board. */
+export type RemoteSide = 'w' | 'b' | 'none';
 
 export interface BoardAdapter {
   readonly id: string;
@@ -44,6 +51,18 @@ export interface BoardAdapter {
 
   /** Light up squares, where supported. No-op on boards without LEDs. */
   setLeds?(leds: LedState[]): Promise<void>;
+
+  /**
+   * Show a move made in the app (UCI) so the player can play it on the board,
+   * lit by the board itself. `moveCompleted` fires once it is physically played.
+   */
+  showMove?(uci: string): Promise<void>;
+
+  /** Replace the position tracked by the board (undo, new game, loaded FEN). */
+  setPosition?(fen: string): Promise<void>;
+
+  /** Change which side the app plays. */
+  setRemoteSide?(side: RemoteSide): Promise<void>;
 
   on<K extends keyof BoardAdapterEvents>(
     event: K,
@@ -110,7 +129,7 @@ export abstract class BaseBoardAdapter
   }
 
   /** Emit a raw I/O event (bytes sent to / received from the board). */
-  protected reportIo(direction: 'sent' | 'received', bytes: Uint8Array): void {
-    this.emit('io', { direction, bytes });
+  protected reportIo(direction: 'sent' | 'received', bytes: Uint8Array, operationId?: string): void {
+    this.emit('io', { direction, bytes, ...(operationId ? { operationId } : {}) });
   }
 }

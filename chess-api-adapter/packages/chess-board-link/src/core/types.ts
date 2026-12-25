@@ -64,6 +64,23 @@ export interface LedState {
 export interface IoEvent {
   direction: 'sent' | 'received';
   bytes: Uint8Array;
+  /** Optional write correlation, scoped to this adapter lifetime. Sent is an attempt. */
+  operationId?: string;
+}
+
+/** Browser/transport API settlement; fulfilled does not mean firmware acceptance. */
+export interface WriteOutcomeEvent {
+  operationId: string;
+  phase: 'fulfilled' | 'rejected';
+  error?: Error;
+}
+
+/** Whether the physical pieces match the position the board was given. */
+export interface PlacementEvent {
+  /** False while the board waits for pieces to be moved; it reports no moves meanwhile. */
+  arranged: boolean;
+  /** Squares wrongly empty or occupied, when the board says so. May be empty while waiting. */
+  misplaced: Square[];
 }
 
 /** Events emitted by a {@link BoardAdapter}. */
@@ -72,10 +89,16 @@ export interface BoardAdapterEvents {
   boardState: BoardState;
   /** A move was detected from consecutive board snapshots / field updates. */
   move: DetectedMove;
+  /** A move shown with `showMove` was physically played. Not a new move. */
+  moveCompleted: DetectedMove;
+  /** The board started or stopped waiting for its pieces to be arranged. */
+  placement: PlacementEvent;
   /** Connection status changed. */
   status: ConnectionStatus;
   /** Non-fatal error or protocol warning. */
   error: Error;
   /** Raw bytes sent to / received from the board (for the event log). */
   io: IoEvent;
+  /** Additive write settlement telemetry, currently provided by ChessUp only. */
+  writeOutcome: WriteOutcomeEvent;
 }

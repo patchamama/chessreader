@@ -41,10 +41,13 @@ Evidence: [`BoardAdapter.ts`](src/core/BoardAdapter.ts) (`BoardAdapter`, `BaseBo
 |---|---|
 | `id`, `name`, `transportType` | Read-only identity; transport is `'bluetooth'` or `'serial'` (Mock uses the Bluetooth label without hardware) |
 | `status` | `'disconnected' \| 'connecting' \| 'connected' \| 'error'` |
-| `connect(options?: {deviceId?: string}): Promise<void>` | Connect; Bluetooth adapters can reuse a previously paired device ID; unsupported/unavailable device or API may reject |
+| `connect(options?: {deviceId?, fen?, remoteSide?}): Promise<void>` | Connect; ChessUp starts from `fen` (default: start position) with `remoteSide` played by the app (default: `'b'`); Bluetooth adapters can reuse a previously paired device ID; unsupported/unavailable device or API may reject |
 | `disconnect(): Promise<void>` | Release the adapter's connection; catch errors in application teardown |
 | `deviceId?`, `deviceName?` | Optional paired Bluetooth identity; not credentials and not a guarantee of future reconnection |
 | `getState(): BoardState` | Latest snapshot; treat it as read-only (not a defensive copy) |
+| `showMove?(uci): Promise<void>` | Show an app move on the board, lit by the board itself; resolves when the board accepts it. ChessUp only |
+| `setPosition?(fen): Promise<void>` | Replace the position the board tracks (undo, new game). ChessUp only |
+| `setRemoteSide?('w' \| 'b' \| 'none')` | Side played by the app; `none` frees both sides for analysis. ChessUp only |
 | `on(event, listener): () => void` | Subscribe; call the returned function on teardown, before rebinding or switching the active game |
 | `setLeds?(states: LedState[]): Promise<void>` | Optional `{square, on}` commands; check capability first |
 
@@ -53,16 +56,36 @@ Evidence: [`BoardAdapter.ts`](src/core/BoardAdapter.ts) (`BoardAdapter`, `BaseBo
 | `status` | ConnectionStatus; render status changes |
 | `boardState` | `BoardState`; render observed placement, not assumed full game state |
 | `move` | `{from,to,uci,promotion?,san?}`; validate against your application's game before accepting |
+| `moveCompleted` | Same payload as `move`: a move shown with `showMove` was physically played. Do **not** apply it to the game again |
+| `placement` | `{arranged:boolean,misplaced:Square[]}`; ChessUp only: while `arranged` is false the board waits for its pieces to match the position and reports no moves. `misplaced` may be empty if the board has not said which squares differ |
 | `error` | `Error`; report it; not every rejected promise is also emitted here |
-| `io` | `{direction:'sent'\|'received',bytes:Uint8Array}`; diagnostic raw bytes, not a stable application message protocol |
+| `io` | `{direction:'sent'\|'received',bytes:Uint8Array,operationId?:string}`; sent is a pre-write attempt; existing counts/order are unchanged |
+| `writeOutcome` | `{operationId,phase:'fulfilled'\|'rejected',error?:Error}`; additive ChessUp-only transport API settlement, **not firmware acceptance** |
+
+ChessUp emits one separate `writeOutcome` after each write settles, including handshake, shown moves and ACK writes. Match `operationId` to the `io.sent` attempt within the same adapter lifetime; reconnect preserves the counter, recreating the adapter starts a new lifetime. ACK rejection remains swallowed by the existing call sites but is observable through this event. Other adapters do not emit outcome telemetry: retain attempts without inventing successful outcomes. Existing listeners need not subscribe to the new event.
+
+The [frontend laboratory guide](../../docs/chessup-lab.md) explains full recording, tracked-square inspection and human verification. The [shared recording envelope](../../docs/board-recording-format.md) defines exports; the screen EventLog is not recording storage.
 
 `BoardState` is 64 FEN-letter pieces or `null`, indexed **a8..h1**. UCI uses `e2e4`, `e7e8q`, king-destination castling. SAN is optional. `fenToBoard(fen)` reads only piece placement; `boardToFen(state)` returns only placement, **not a full FEN**. `detectMove(before,after,{beforeFen?})` returns a move or null; without `beforeFen`, detection is best-effort, not legality validation. See [`boardState.ts`](src/core/boardState.ts) and [`moveDetection.ts`](src/core/moveDetection.ts).
 
-## ChessUp Android-backed guidance
+## ChessUp: two-way moves
+
+```ts
+const board = new ChessUpAdapter();
+board.on('move', ({ uci }) => applyToAnalysis(uci));      // played on the board
+board.on('moveCompleted', ({ san }) => console.log(san)); // the lit move was played
+await board.connect({ fen: game.fen(), remoteSide: 'none' }); // from a user gesture
+await board.showMove('e7e5');        // the board lights e7 and e5
+await board.setPosition(game.fen()); // after undo, new game or loading a FEN
+```
+
+`showMove` rejects if the move is illegal in the tracked position. If the board does not accept the move, or an earlier one is still unplayed, it receives the resulting position instead and lights the misplaced squares. `showMove` and `setPosition` can therefore resolve before the pieces are in place; listen to `placement` to tell the player. `ChessUpAdapter` has no `setLeds`: the firmware offers no command for arbitrary squares.
+
+## ChessUp low-level guidance
 
 `ChessUpAdapter.sendMove(move: string): Promise<void>` sends one coordinate-guidance packet recovered from Android 3.1.21, for example `await board.sendMove('e7e5')`. It is ChessUp-specific, not a member of the generic `BoardAdapter`. It does not advance the game or assert physical completion. Pass exactly four lowercase coordinate characters; promotions, malformed input and same-square moves reject before I/O. Callers own legality and replay pacing.
 
-`ChessUpProtocol.encodeChessUpMove(move)` exposes the same validated packet constructor. `ChessUpProtocol.frameChessUpLiveLights(payload)` only prefixes opaque lesson bytes with `0x8D`; it does not encode RGB or transmit anything. Existing `setLeds` and tracked-state behavior are unchanged. See [the integration guide](../../docs/chessup-android-integration.md) for examples, errors and limitations, and [the analysis record](../../docs/chessup-android-analysis.md) for provenance and partial-decompilation diagnostics.
+`ChessUpProtocol.encodeChessUpMove(move)` exposes the same validated packet constructor. `ChessUpProtocol.frameChessUpLiveLights(payload)` only prefixes opaque lesson bytes with `0x8D`; it does not encode RGB or transmit anything. `ChessUpProtocol.encodeChessUpLeds` is deprecated: it is not a ChessUp message and must not be sent. See [the integration guide](../../docs/chessup-android-integration.md) for examples, errors and limitations, and [the analysis record](../../docs/chessup-android-analysis.md) for provenance and partial-decompilation diagnostics.
 
 ## Discover boards and extend the library
 
@@ -85,4 +108,4 @@ Evidence: [`PlatformAdapter.ts`](src/platforms/PlatformAdapter.ts), [`LichessPla
 
 `pnpm test` runs protocol/core tests; `pnpm --filter @chess-board-link/web-test test` includes the Mock end-to-end event-flow tests. `pnpm typecheck`, `pnpm build`, `pnpm build:app` check types and production artifacts.
 
-The web app persists `cbl.sessions.v1` (board configuration, device identity, FEN/PGN) and `cbl.active.v1` in localStorage, not in Chrome extension storage. Source: [`boardStorage.ts`](../../apps/web-test/src/boards/boardStorage.ts). Restoring FEN does not restore move history/repetition state. Existing general reconnect/tab-switch behavior and Stockfish availability are not certified by the Mock demo tests. Hardware reports in older protocol notes were not repeated during this work.
+The web app persists `cbl.sessions.v1` (board configuration, device identity, FEN/PGN) and `cbl.active.v1` in localStorage, not in Chrome extension storage. Source: [`boardStorage.ts`](../../apps/web-test/src/boards/boardStorage.ts). Restoring FEN does not restore move history/repetition state. The frontend now releases active subscriptions on tab switches, renders physical placement, compares it without resetting the game, and exposes manual LED selections according to adapter capability. Reconnect is restricted to granted Bluetooth devices. Simulated integration checks do not certify physical hardware or Stockfish availability. Hardware reports in older protocol notes were not repeated during this work.

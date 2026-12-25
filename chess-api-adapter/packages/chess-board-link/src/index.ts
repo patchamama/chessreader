@@ -10,6 +10,7 @@ export {
   BaseBoardAdapter,
   type BoardAdapter,
   type ConnectOptions,
+  type RemoteSide,
 } from './core/BoardAdapter.js';
 export { BoardRegistry, type BoardRegistration } from './core/BoardRegistry.js';
 export {

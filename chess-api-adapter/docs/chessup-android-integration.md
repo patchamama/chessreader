@@ -1,5 +1,7 @@
 # Use recovered ChessUp move guidance safely
 
+> For applications, prefer `showMove`, `setPosition` and the `moveCompleted` event described in [the library API](../packages/chess-board-link/API.md#chessup-two-way-moves). This page covers the low-level `sendMove` command.
+
 The library now exposes an opt-in ChessUp move-guidance command recovered from Android 3.1.21. It does not move pieces mechanically, simulate physical completion, or add arbitrary RGB control. See [the analysis record](chessup-android-analysis.md) for artifact hashes, tools, static evidence and decompiler failures.
 
 ## Guide a move
@@ -46,7 +48,7 @@ This helper deliberately does not send to the board or interpret bytes as RGB. L
 
 ChessUp's existing adapter emits completed moves and derives its tracked chess position from them. `getState()` is that tracked state, **not a fresh sensor scan** and not proof of arbitrary piece placement. This change does not add a physical-position query, touch/release events or position reconciliation. Android reply types and opcodes were inventoried, but their Java decoder contains reconstruction warnings; no unverified decoder was added.
 
-The existing handshake, polling, ACK, FEN serialization, parity helper exports and bitmap LEDs keep their previous runtime behavior. Misleading parity comments were corrected: ChessUp BLE writes remain raw.
+The existing handshake, polling, ACK, FEN serialization and parity helper exports kept their previous runtime behavior in that change. The bitmap LED path was later removed from the adapter: it was never a ChessUp message (see [PROTOCOLS.md](../packages/chess-board-link/PROTOCOLS.md)). Misleading parity comments were corrected: ChessUp BLE writes remain raw.
 
 ## Verification
 

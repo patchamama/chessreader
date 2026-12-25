@@ -29,7 +29,7 @@ describe('Android 3.1.21 packet constructors', () => {
   });
 });
 
-it('sends guidance through the public adapter without advancing its game or changing the legacy LED path', async () => {
+it('sends guidance through the public adapter without advancing its game', async () => {
   const write = vi.spyOn(WebBluetoothTransport.prototype, 'write').mockResolvedValue();
   const board = new ChessUpAdapter();
   const before = board.getState().slice();
@@ -55,10 +55,6 @@ it('sends guidance through the public adapter without advancing its game or chan
   expect(board.getState()).toEqual(before);
   expect(moves).toEqual([]);
   expect(states).toEqual([]);
-
-  await board.setLeds([{ square: 'e2', on: true }]);
-  expect([...write.mock.calls[1]![0]]).toEqual([0, 0, 0, 0, 0, 0, 16, 0]);
-  expect(sent[1]).toEqual([0, 0, 0, 0, 0, 0, 16, 0]);
 });
 
 it('preserves transport rejection and never treats guidance as a completed physical move', async () => {

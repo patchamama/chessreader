@@ -15,6 +15,11 @@ export interface WebBluetoothTransportOptions {
   writeCharacteristicUuid: string;
   /** Optional name prefixes used to pre-filter the device picker. */
   namePrefixes?: string[];
+  /**
+   * Use acknowledged GATT writes when the characteristic supports them. Needed
+   * for payloads that may not fit in a single unacknowledged packet.
+   */
+  preferWriteWithResponse?: boolean;
 }
 
 export class WebBluetoothTransport {
@@ -25,6 +30,15 @@ export class WebBluetoothTransport {
 
   private onData?: (data: DataView) => void;
   private onDisconnect?: () => void;
+  /** Tail of the write queue: Web Bluetooth rejects overlapping GATT writes. */
+  private writes: Promise<void> = Promise.resolve();
+
+  // Stable references, so reconnecting to the same objects never double-subscribes.
+  private readonly handleDisconnect = () => this.onDisconnect?.();
+  private readonly handleValue = (event: Event) => {
+    const { value } = event.target as BluetoothRemoteGATTCharacteristic;
+    if (value) this.onData?.(value);
+  };
 
   constructor(private readonly options: WebBluetoothTransportOptions) {}
 
@@ -99,9 +113,7 @@ export class WebBluetoothTransport {
       });
     }
 
-    this.device.addEventListener('gattserverdisconnected', () => {
-      this.onDisconnect?.();
-    });
+    this.device.addEventListener('gattserverdisconnected', this.handleDisconnect);
 
     const server = await this.device.gatt!.connect();
     this.server = server;
@@ -109,15 +121,18 @@ export class WebBluetoothTransport {
     this.notifyChar = await service.getCharacteristic(notifyCharacteristicUuid);
     this.writeChar = await service.getCharacteristic(writeCharacteristicUuid);
 
-    this.notifyChar.addEventListener('characteristicvaluechanged', (event) => {
-      const target = event.target as BluetoothRemoteGATTCharacteristic;
-      if (target.value) this.onData?.(target.value);
-    });
+    this.notifyChar.addEventListener('characteristicvaluechanged', this.handleValue);
     await this.notifyChar.startNotifications();
   }
 
-  /** Send a command buffer to the write characteristic. */
-  async write(data: Uint8Array): Promise<void> {
+  /** Send a command buffer; overlapping calls are written one at a time, in order. */
+  write(data: Uint8Array): Promise<void> {
+    const result = this.writes.then(() => this.writeNow(data));
+    this.writes = result.catch(() => {});
+    return result;
+  }
+
+  private async writeNow(data: Uint8Array): Promise<void> {
     if (!this.writeChar) throw new Error('transport not connected');
     // Copy into a fresh ArrayBuffer-backed view: the typed lib marks generic
     // Uint8Array buffers as possibly SharedArrayBuffer, which is not a valid
@@ -125,7 +140,10 @@ export class WebBluetoothTransport {
     const buf = new Uint8Array(data);
     // writeValueWithoutResponse keeps LED/poll commands snappy; fall back when
     // the characteristic only supports acknowledged writes.
-    if (this.writeChar.properties.writeWithoutResponse) {
+    const { write, writeWithoutResponse } = this.writeChar.properties;
+    if (this.options.preferWriteWithResponse && write) {
+      await this.writeChar.writeValueWithResponse(buf);
+    } else if (writeWithoutResponse) {
       await this.writeChar.writeValueWithoutResponse(buf);
     } else {
       await this.writeChar.writeValue(buf);

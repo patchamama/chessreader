@@ -37,13 +37,15 @@ SENSEROBOT=12, PHANTOM=13, GOCHESS=14, MANYACYNUS=15
      space** (`"rnbqkbnr/… w KQkq - "`, 53 chars), then 3 bytes:
      halfmove, fullmove-hi, fullmove-lo (`00 00 01`).
   3. `GAME_SETTINGS` `[185, 2,0,1,1,0,1,1,0,0,1,0]` (0xB9) — app-vs-board settings.
-  The board does **not** send explicit reply opcodes between steps; it pushes a
-  position notification after the FEN. The extension paces the steps ~100–300ms
-  apart. (An earlier 6.0.3-based guess sent different bytes and dropped the board
+  The extension waits for `177` after the FEN and `36` after the settings.
+  **Verified live:** `36` arrives within about 10ms. `177` arrives only once the
+  physical pieces match the FEN, so the adapter continues after 300ms and asks for
+  the pieces to be arranged (`placement` event). (An earlier 6.0.3-based guess sent different bytes and dropped the board
   into firmware-update mode, "update ready, plug in the charging cable".)
-- **Reading moves:** the host **polls** by sending `21` (0x21); the board then
-  reports the move. Logs show `sending to ChessUpBoard: 21` →
-  `received move from board: (e2)->(e4)`.
+- **Reading moves:** the board reports moves by itself; the host answers each one
+  with the ACK `21` (33). ChessConnect, bluecheese and chessupdriver send that byte
+  only as an ACK. Earlier versions of this adapter also sent it twice a second as a
+  poll, which was a misreading of the ChessConnect log.
 - **Move (inbound, opcode `163`):** `[163, 53, fromCol, fromRow, toCol, toRow]`
   — `from = W(e[3], e[2])`, `to = W(e[5], e[4])`, `W(row, col)` (row 0..7 = rank
   1..8, col 0..7 = a..h). Castling king→rook, normalised to UCI king-target.
@@ -54,10 +56,45 @@ SENSEROBOT=12, PHANTOM=13, GOCHESS=14, MANYACYNUS=15
   `99 34 24` for e7e5 (e7 = 6*8+4 = 52 = 0x34, e5 = 4*8+4 = 36 = 0x24).
 - Other inbound opcodes: `151` promotion, `184` piece-touched, `38` error,
   `0x6c`/108 spontaneous status frames.
-- **LEDs** (non-RGB ChessUp 1, `encodeLedStateSimple`): an 8-byte bitmap where
-  byte `7-rank` has bit `1<<file` set per lit square (rank/file 0..7, white = 0),
-  sent raw. ChessUp 2 (`encodeLedState9x9rgb`) sends a 247-byte RGB frame
-  `[255,85] + 243×RGB + [13,10]` — not ported.
+- **LEDs:** there is no message to light arbitrary squares. In ChessConnect 5.9.1
+  the ChessUp driver's `sendLedStateToBoard` is an empty function; the 8-byte
+  bitmap (`encodeLedStateSimple`) and 247-byte RGB frame previously listed here
+  belong to its Certabo/Tabutronic driver. The maker confirms that the Bluetooth
+  API sends and receives moves and does not control the lights
+  ([forum](https://community.playchessup.com/t/is-there-an-api-available-for-third-party-plugins/2718)).
+  The firmware lights a move itself when it receives opcode `153`.
+- **Replies:** `34` (0x22) accepts a `153` move, `177` (0xB1) a FEN, `36` (0x24)
+  the settings, `35` (0x23) a promotion, `38` (0x26) is an error. `34` is not
+  physical completion: that arrives later as a normal `163` report of the same move.
+- **Promotion (both directions):** `[151, piece]` after the pawn move, with
+  1 rook, 2 knight, 3 bishop, 4 queen. The receiver answers `[35]`.
+- **Arranging pieces:** while the pieces do not match a FEN, the board lights the
+  misplaced squares and may send `108` (0x6C): `[108, 1, 8 bytes]`, occupied squares
+  with one byte per rank from 8 to 1, lowest bit = file a. After an undo of g1f3 the
+  hardware sent `6c 01 ff ef 00 10 10 20 ef bf` (knight on f3), and `b1` 10s later,
+  when the knight was back on g1.
+- **Settings after every FEN:** in a live session, the board reported no moves after
+  a mid-game FEN and flagged every move as wrong until it received the settings
+  again. The adapter therefore sends them after each `177`.
+- **Rejected move:** `99 34 24` was answered with `26 00 02 99 03 34 24 00` when the
+  pawn had already been moved by hand from e7 to e5.
+- **Settings tail:** the last three bytes are white-is-remote, black-is-remote,
+  player color. The first payload byte is the play mode; the Android app uses 1 for
+  Stockfish, 2 for a remote game and 5 for over the board (`PLAY_OTB`), and
+  bluecheese and chessupdriver agree. ChessConnect sends mode 2 with `0, 0` for
+  analysis boards, but on the hardware that left Black unplayable, so the adapter
+  sends mode 5 when neither side is remote.
+  **Verified live in mode 5:** moves of both colors, king-side castling
+  (`a3 35 04 00 06 00`), a `153` move lit and then played, and play after an undo.
+  **Verified live in mode 2** (a full game against the bot, without polling): captures
+  in both directions, queen-side castling sent as `99 3c 3a`, and a promotion on the
+  board (`a3 35 06 06 06 07`, then `97 04` once the player chose the queen).
+  Not yet verified on hardware: a promotion sent by the app.
+- **Independent implementations:** [bluecheese](https://github.com/atomice1/bluecheese)
+  (GPL-3.0, C++) and [chessupdriver](https://github.com/mono424/chessupdriver)
+  (MIT, Dart) agree on the move, reply and settings opcodes. They were read as
+  protocol references; no code was copied. Both also document `0x67` as a board
+  position request. It is not implemented here because it has not been checked on a ChessUp 2.
 - Source (v5.9.1 beautified): `startGame()` →
   `sendDataToBoard(Uint8Array.from([100]))`,
   `sendDataToBoard(new Uint8Array([102, i.length, ...i]))` (FEN, wait `e[0]===177`),
