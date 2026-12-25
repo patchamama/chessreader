@@ -36,7 +36,7 @@ Constraints: book text is copyrighted, so excerpts stay out of git and of any pu
 - [x] T7 (S8, S9, S10) Permanent report with questions and answers, `show_inform.sh` / `.bat`. Inline. Evidence: docs/inform, show_inform.sh tested; show_inform.bat written but not run (no Windows here).
 - [x] T8 (S11) Standardised comments: compare models, redo them in a copy of the database. Inline. Evidence: 21,086 texts, 1,523 dropped, 109 without a text (64 refused, 45 empty answers); 40 read by eye.
 - [x] T9 (S12) The same models as commentator, in the blind exercise. Inline. Evidence: glm5.3-flash 31/34 and 20/34, deepseek-v4-flash 30/38 and 18/38, 12% false claims both.
-- [x] T10 (S13) Resources repository, local branch `feat/rebuilt-comments` (6bff4af, 306df08). Inline. Evidence: originals identical, validate --deep 0 errors, 1 warning (53 MB epub, already there). Not pushed: waits for the user.
+- [x] T10 (S13) Resources repository, local branch `feat/rebuilt-comments` (6bff4af, 306df08). Inline. Evidence: originals identical, validate --deep 0 errors, 1 warning (53 MB epub, already there). Pushed to its `main` on 2026-12-25 with the user's word.
 - [x] T11 (S14, S15) `check-standardised.mjs`, stricter move check while writing, `--again-same`. Inline. Evidence: aa80eb0 and the next fix; 21,086 texts checked, 0 with a move outside the original; 7,913 asked again, 2,266 still equal (median 16 words).
 
 ## Log
@@ -57,3 +57,4 @@ Constraints: book text is copyrighted, so excerpts stay out of git and of any pu
 - 2026-12-25: the model server stopped at 15:13 and 20,027 comments failed; none written was lost, the script now waits and the run was resumed.
 - 2026-12-25: first look at 13,544 texts: no invented square, 23 with another piece or number (the old check did not compare pieces). 5,651 of 13,602 equal to the original. Trial of the second look: 12 of 13 rewritten, 1 kept. `finish.sh` runs both after the first pass.
 - 2026-12-25: rebuilding failed when two games share a comment on the same position; fixed with a test. Next: the user decides pushing the resources branch, v0.152.0 and the 24 sure errata.
+- L7 2026-12-25 user (verbatim): "Si hazlo", to pushing the new database to `chessreader-resources`. Pushed 306df08 to main (fast-forward); a fresh clone validates with 0 errors.
