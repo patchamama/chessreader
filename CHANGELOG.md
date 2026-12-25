@@ -2,6 +2,17 @@
 
 Every version of ChessReader, newest first: the date of its tag and the commits it brought (from the git history; versions follow `apps/web/src/version.ts`).
 
+## v0.152.0 — 2026-12-25
+
+- feat(commentary): write AI commentary for a chosen reader, with the long view, traps and board-checked claims
+- feat(comments): v3 standardising: cut engine lines, look for leftovers, ask again, redo old texts
+- feat(comments): build the database without engine lines, hanging numbers or credits, and name its games
+- feat(scripts): compare book games with their originals and suggest errata
+- feat(report): show_inform opens the project report together with the app
+- fix(recognition): an opening or a match in a heading is not a pair of players
+- fix(commentary): tell a trap that lasts several moves only once
+- fix(commentary): refuse pieces that are not on the board and figures with the wrong sign
+
 ## v0.151.0 — 2026-12-25
 
 - fix(recognition): games of a book no longer end early

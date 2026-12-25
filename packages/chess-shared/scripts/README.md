@@ -172,7 +172,34 @@ LLM_API_KEY=... node scripts/translate-comments.mjs <comments.sqlite> --v3 --red
   of the database.
 - `--reasoning none` for models that think: they may spend the answer thinking.
 
-RESULTS_TABLE
+Usable rewrites, measured in December 2026 on the same comments (40 used to
+tune the prompt, then 60 fresh ones):
+
+| Model | 40 | 60 fresh |
+| --- | --- | --- |
+| deepseek-v4-flash | 39 | 56 |
+| gemma4 | 40 | |
+| minimax-h3 | 39 | |
+| glm5.3-flash | 38 | 56 |
+| qwen3.6 | 37 | |
+| qwen4-35b | 33 | |
+| gpt-oss:20b with the v2 prompt | 17 | |
+
+In a blind duel over 58 rewrites, counting only what a judge says in both
+orders, deepseek-v4-flash beats glm5.3-flash 22 to 5 (judge gemma4) and 21 to 12
+(judge minimax-h3): glm adds more that the original does not say.
+
+A rewrite that speaks of the other side, or gives a side an extra pawn or piece
+the original does not mention, is refused. A side guessed wrongly when the
+original names none ("I was forced to...") is not caught.
+
+### Comparing the books with the original games
+
+Three scripts of `apps/web/scripts`, run from `apps/web`: `book-games.ts` writes
+the games of each EPUB, `compare-originals.py` finds their originals by their
+moves in a folder of PGN files and says how they differ, and `suggest-errata.ts`
+writes the sure corrections in the format of the app. Nothing is applied: a
+collection may be the one that is wrong. Usage is at the top of each file.
 
 ### Publishing to the sample repository
 

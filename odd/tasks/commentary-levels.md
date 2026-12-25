@@ -21,18 +21,20 @@ Constraints: book text is copyrighted, so excerpts stay out of git and of any pu
 
 - S11 (2026-12-25) "revises los comentarios anonimizados o estandarizados de la base de datos, si se pueden mejorar, pues se hizo anteriormente con modelos no tan buenos y me gustaría que uses deepseek-v4-flash para ello o glm5.3-flash evaluando cuál lo hace mejor."
 - S12 (2026-12-25) "También prueba estos dos modelos para comentador."
+- S13 (2026-12-25) Improve the content of `chessreader-resources`: "te autorizo a acceder a chessreader-resources y acceder a los comentarios estandarizados y demás info que hay ahí pues me interesa que mejores cosas ahí". Local branch only (assumption: publishing waits for the user).
 
 ## Tasks
 
-- [ ] T1 (S1) Stockfish analysis of the Kasparov and Bronstein games; what the authors comment and when. Inline.
+- [x] T1 (S1) Stockfish analysis of the Kasparov and Bronstein games; what the authors comment and when. Inline. Evidence: 682 games; momentPicker weights.
 - [ ] T2 (S2) Blind exercise: strip, comment, compare with the author; before and after. Inline.
-- [ ] T3 (S3, S4) Commentator: audience levels, long-term facts, hard-to-see moves. Inline.
+- [x] T3 (S3, S4) Commentator: audience levels, long-term facts, hard-to-see moves. Inline. Evidence: adb6d9e and the later fix(commentary) commits.
 - [ ] T4 (S7) RAG: measure it, keep it only if it helps. Inline.
-- [ ] T5 (S5, S10) External resources, checked against the live services. Inline.
-- [ ] T6 (S6) Original games against book games; suggested corrections. Inline.
+- [x] T5 (S5, S10) External resources, checked against the live services. Inline. Evidence: report, section Recursos; services answered 2026-12-25.
+- [x] T6 (S6) Original games against book games; suggested corrections. Inline. Evidence: 48e7db9; 24 sure and 92 to check, none applied.
 - [ ] T7 (S8, S9, S10) Permanent report with questions and answers, `show_inform.sh` / `.bat`. Inline.
 - [ ] T8 (S11) Standardised comments: compare models, redo them in a copy of the database. Inline.
 - [ ] T9 (S12) The same models as commentator, in the blind exercise. Inline.
+- [ ] T10 (S13) Resources repository: rebuilt comments on local branch `feat/rebuilt-comments` (6bff4af, validate --deep 0 errors), standardised texts pending; not pushed. Inline.
 
 ## Log
 
@@ -41,3 +43,8 @@ Constraints: book text is copyrighted, so excerpts stay out of git and of any pu
 > me gustaría que analices algunas partidas comentadas, sobretodo de los libros de kasparov "Mis geniales predecesores" y el de "El ajedrez de torneo", todas las que puedas y mejores el aprendizaje del comentador de partidas deteniendote y analizando las posiciones con stockfish, sobretodo también lo que pasa después en cada partida haciendo como un match o alineación o lo que pudiera pasar, y como comentar mejor las partidas haciendo análisis a largo plazo o tambien enfocado en la posición actual de cada posicion del tablero, viendo las debilidades de la posición, posibilidades estratégicas, tácticas, jugadas trampas difíciles de ver? dime si tienes acceso a la base de datos de partidas que tienen todas las partidas comentadas de los libros y además de lichess pues en esta base de datos se puede obtener buenos análisis, ideas de los comentarios. Y me interesa mucho sobretodo que se comente para niveles de menos de 2000 que expliquen bien las ideas pero también que se pueda brindar análisis para diferentes niveles como para maestro internacional, maestro fide, gran maestro, con la ayuda del motor stockfish y la base de datos. Revisa si encuentras recursos buenos en internet de bases de datos que se puedan acceder por api, finales, aperturas, comentarios de partidas, tambien en la parte de errores de las partidas de los libros, me gustaría que busques las partidas originales, que no deben de diferir mucho de la de los libros sino pudiera erróneamente hacer referencia a una partida diferente, para poder sugerir correcciones de bugs de las partidas, esta app sobretodo está destinada al aprendizaje del ajedrez y mejoramiento del nivel, también a practicar, el entrenimiento repasando partidas comentadas, por eso me es muy importante que sea capaz de comentar partidas no comentadas y para ello para el aprendizaje se puede hacer el ejercicio con las partidas de los libros de kasparov de quitar todos los comentarios de una partida e intentar comentarlas desde cero y después comparar los comentarios nuevos con los existentes, con la tecnología de hoy y la ayuda de stockfish debe de mejorarse mucho los comentarios y hacerlos también humanos y asequibles para personas normales a diferentes niveles por lo que debe de permitirse adaptarse el comentario a diferentes niveles. Si necesitas una base de datos especiales como un RAG que pueda ayudar con esto, se puede hacer  y de nan existen recursos que pueden ayudar rápidamente con la indexación. Agrega al informe un apartado de preguntas y respuestas en que recojas las respuetas de las preguntas que te voy haciendo aquí para después poder repasarlas cuando quiera. Este informe debe de ser permanente, por ello crea un show_inform.bat y .sh que permita en cualquier momento abrirlo junto con la app. Me puedes decir también si lichess es opensource y se puede acceder a su código?
 - L2 2026-12-25 user (verbatim): "me gustaría que revises los comentarios anonimizados o estandarizados de la base de datos, si se pueden mejorar, pues se hizo anteriormente con modelos no tan buenos y me gustaría que uses deepseek-v4-flash para ello o glm5.3-flash evaluando cuál lo hace mejor. También prueba estos dos modelos para comentador."
 - 2026-12-25: glm5.3-flash answers 403 on localhost:4000 (not enabled for this key, not in /models). The standardised rows are not in the local comments.sqlite (comment_translations is empty); they live in the private repository chessreader-resources, which needs the user's word to be read.
+- L3 2026-12-25 user (verbatim): "he habilitado glm5.3-flash"
+- L4 2026-12-25 user (verbatim): "te autorizo a acceder a chessreader-resources y acceder a los comentarios estandarizados y demás info que hay ahí pues me interesa que mejores cosas ahí"
+- 2026-12-25: blind duel over 58 rewrites, only verdicts equal in both orders: deepseek 22, glm 5 (judge gemma4); deepseek 21, glm 12 (judge minimax-h3). deepseek-v4-flash chosen for the full run.
+- 2026-12-25: the full run started in `chess-ebook-webparser-worktrees/standardise` on a copy (`run.sh` goes on where it stopped). A trial of 24 found a rewrite that changed sides; such rewrites are now refused.
+- 2026-12-25: checks after the last commentary changes: web 1053 + 1111 passed, chess-shared scripts 262 passed, tsc clean, eslint 0 errors, build ok.

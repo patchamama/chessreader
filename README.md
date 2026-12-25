@@ -191,6 +191,12 @@ Open a game → **Review and comment the game** → choose the commentary level,
 ### Play
 **Play** in the menu: choose the opponent and the engine strength, click a piece and then its square (or drag it). For Lichess, the link on the page opens the token form with the permissions already ticked (`board:play`, `challenge:write`, `study:read`); one token serves the explorer, your games and playing.
 
+The AI commentary is written for a reader you choose next to the button: beginner, club player (the default, under 2000), FIDE master, international master or grandmaster. It stops where annotators stop, tells what happens later in the game (weak pawns and squares, files that open), warns once of a natural move that fails, and checks on the board what it says before showing it.
+
+### Project report
+
+`./show_inform.sh` (macOS / Linux) or `show_inform.bat` (Windows) opens the project report (`docs/inform/index.html`, in Spanish) together with the app, and starts the app when it is not running; `--only` opens just the report. Book excerpts and screenshots of the report stay on the computer that made them.
+
 ### Measuring the commentary
 `packages/chess-shared/scripts/evaluate-commentary.mjs <annotated.pgn>` (or `--book <book.txt>`) measures how many of the ideas human annotators name the detectors find; `audit-commentary.mjs <games.pgn>` checks every remark against the board and the moves that followed; `learn-opening-squares.mjs` counts the squares annotators discuss per opening.
 
