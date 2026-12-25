@@ -2,6 +2,272 @@
 
 Every version of ChessReader, newest first: the date of its tag and the commits it brought (from the git history; versions follow `apps/web/src/version.ts`).
 
+## v0.150.0 — 2026-12-25
+
+- feat(play): number the moves of a plan on the board and in its text
+
+## v0.149.0 — 2026-12-25
+
+- feat(play): read layers, questions and candidate moves from the position
+- feat(play): show named moves in thumbnails and the history in line or by move
+- feat(play): coach with questions, board layers, candidate cards and a blunder brake
+
+## v0.148.0 — 2026-12-25
+
+- feat(settings): add the Petrol skin as a board theme and an app theme
+
+## v0.147.0 — 2026-11-29
+
+- feat: show the side to move on thumbnails and diagrams with a small disc in the bottom-right corner
+
+## v0.146.2 — 2026-11-24
+
+- fix(test): give the Worker stub add/removeEventListener so CI exits clean
+
+## v0.146.1 — 2026-11-24
+
+- feat(ai): judge sacrifices over the whole exchange group, with offered piece, exchange kind and forced moves
+
+## v0.146.0 — 2026-11-24
+
+- feat(ai): narration guides with debug chips, paragraph-by-paragraph generation, AI key-moment commentary and a catalog of all AI prompts
+
+## v0.145.1 — 2026-11-24
+
+- feat(analysis): every game or study opened from outside gets its own analysis tab; PGN button in the reader
+
+## v0.145.0 — 2026-11-24
+
+- feat: study to EPUB library book, generated PGN area, narration actions and Spanish prose moves
+
+## v0.144.1 — 2026-11-24
+
+- fix(pgn): join consecutive comments, drop parentheses of remarks, no move number before the result; feat(board): captured pieces on the study board
+
+## v0.144.0 — 2026-11-22
+
+- feat(comments): keep the comment before a game's first move as an intro comment; fix: game frame stops at the next heading
+
+## v0.143.1 — 2026-11-22
+
+- feat(reader): a game kept translated in the database shows translated by itself
+
+## v0.143.0 — 2026-11-22
+
+- feat(reader): translate the comments of a chapter with AI and keep the game in both languages in the comments database
+
+## v0.142.5 — 2026-11-22
+
+- fix(reader): rewritten games of an external book no longer leak into the next opened book
+
+## v0.142.4 — 2026-11-22
+
+- fix(reader): braces layout keeps study game text, chapter list follows the current chapter, study board scrolls into view
+
+## v0.142.3 — 2026-11-22
+
+- feat(reader): FEN button above the diagram, click a diagram with a FEN to show it on the analysis board, text-only study chapters
+
+## v0.142.2 — 2026-11-22
+
+- feat: line after every closing variation; comments follow the same source game
+
+## v0.142.1 — 2026-11-22
+
+- fix(studies): paragraph layout with variations inline, FEN as diagram, no stray move numbers
+
+## v0.142.0 — 2026-11-22
+
+- feat: request the comments of a library book (app button, queue and console view)
+
+## v0.141.2 — 2026-11-22
+
+- fix(studies): treat Lichess 406 as private; record the import
+
+## v0.141.1 — 2026-11-22
+
+- feat(studies): per-request Lichess token, import timeouts and escaped study names
+
+## v0.141.0 — 2026-11-22
+
+- feat: studies library, diagram learning bank, unplaced variation moves, books to commentary tab, promotion and Cyrillic fixes
+
+## v0.140.0 — 2026-11-21
+
+- feat: book language filter, text zoom, spaced-ellipsis notation and title-offset fix
+
+## v0.139.0 — 2026-11-21
+
+- feat(llm-console): settings tab with key tests and model choice; Lichess get studies
+
+## v0.138.0 — 2026-11-21
+
+- feat(llm-console): lazy loading, move highlighting and FEN thumbnails; quotations kept with their author
+
+## v0.137.0 — 2026-11-21
+
+- feat(llm-console): local console skeleton with status tab, GPU header, EN/ES and launchers
+- feat(llm-console): queue, results, benchmark, lichess and publish tabs; strict/moderate move removal
+
+## v0.136.2 — 2026-11-21
+
+- fix(comments): saving in the details editor writes the text into the database
+
+## v0.136.1 — 2026-11-21
+
+- fix(library): match a book to its comment source by short title
+
+## v0.136.0 — 2026-11-21
+
+- feat(library): book comments from the database, stored stats shown at once, bishop locator, remark panel
+
+## v0.135.0 — 2026-11-21
+
+- feat(library): book details with games, moves, variations, comments and errors
+
+## v0.134.0 — 2026-11-21
+
+- feat(comments): cycle other book remarks (1/3), open source game, link urls
+
+## v0.133.0 — 2026-11-21
+
+- feat: ranking of the 50 most commented positions with sources, samples, diagrams and engine evaluation
+
+## v0.132.0 — 2026-11-21
+
+- feat: hide comments instead of deleting them, finder board shares one line with the text and the suggestions
+
+## v0.131.0 — 2026-11-20
+
+- feat: finder board numbering, move counts and comment map, delete comments, prose reference animation and language, low-confidence variation repairs
+
+## v0.130.0 — 2026-11-20
+
+- feat: list labels no longer break the main line, wrong piece letters repaired in variations, prose references (ideas, plans, files, advances) shown on the board
+
+## v0.129.1 — 2026-11-20
+
+- fix(chess-shared): a parenthesis left open by the book no longer swallows the main line that goes on in the next paragraph
+
+## v0.129.0 — 2026-11-20
+
+- feat(web): books open as full readers inside tabs of the analysis board
+
+## v0.128.0 — 2026-11-20
+
+- feat: tolerant PGN finder with board and suggestions, comments per position in analysis and play, analysis tabs for opened games, universal text keeps quotations
+
+## v0.127.0 — 2026-11-20
+
+- feat: standardise before translating; normalized comments first, normalize while commenting with a non-local LLM
+
+## v0.126.0 — 2026-11-20
+
+- feat(scripts): v2 comment pipeline - Ollama kept loaded, figurine moves, dropped comments, two models, concurrency
+- feat(web): comments tab batch over the whole database, position finder, comment modal, GPU models in the footer, translations in the server lists
+- feat(web): comment source priority and on-the-fly translation settings; universal text and notation in borrowed comments
+
+## v0.125.0 — 2026-11-20
+
+- docs(odd): llm-assistant-round progress
+- feat: the public sample repository is the default resources source in the deploy
+
+## v0.124.3 — 2026-11-20
+
+- feat: borrowed book comments use their translation into the reader's language
+
+## v0.124.2 — 2026-11-20
+
+- feat: find the wrong moves of a whole book from the Errors page, preview and save them
+
+## v0.124.1 — 2026-11-20
+
+- docs(odd): llm-assistant-round edit mode
+- feat: PGN comments land on their positions in the comment DB and translations reach the static shards
+
+## v0.124.0 — 2026-11-20
+
+- docs(odd): llm-assistant-round progress
+- feat: reader edit mode to insert text, diagrams, HTML or Markdown and images, and to suggest paragraph corrections
+
+## v0.123.1 — 2026-11-20
+
+- feat: Lichess annotated studies harvest and comment translation scripts
+
+## v0.123.0 — 2026-11-20
+
+- feat: AI actions on book images and finding a diagram's position from the image and the moves that follow
+
+## v0.122.0 — 2026-11-20
+
+- feat: review suggestions in Errors and apply them to the EPUB with a verified backup and undo; EPUB download and covers; tests no longer write into the library's stored books
+
+## v0.121.1 — 2026-11-20
+
+- feat: find the wrong move that stops a game, preview and save it, optionally ranked by the AI
+
+## v0.121.0 — 2026-11-20
+
+- docs(odd): llm-assistant-round wave 2
+- feat: database comments tab with thumbnails, sources and AI universal rewrite and translation saved as suggestions
+
+## v0.120.0 — 2026-11-20
+
+- feat: AI assistant settings for Anthropic, OpenAI, Ollama or any OpenAI-compatible API, with model list, test and a backend proxy
+
+## v0.119.0 — 2026-11-20
+
+- feat: suggestions backbone saved in the backend database or the resources repo, applied to chapters once accepted
+
+## v0.118.4 — 2026-11-20
+
+- feat: try-a-trap names open the trap in a modal to replay and read
+
+## v0.118.3 — 2026-11-20
+
+- feat: diagram position solver from the following moves and wrong-move finder
+
+## v0.118.2 — 2026-11-20
+
+- feat: move thumbnails show the piece a capture took
+
+## v0.118.1 — 2026-11-20
+
+- docs(odd): reader-analysis-round progress
+- fix: a diagram is evaluated after the last move written before it, asking main line or variation, showing the move while it works
+
+## v0.118.0 — 2026-11-19
+
+- feat: footer progress bar for long actions, move colouring by evaluation per chapter or whole book, marks for moves without a position
+
+## v0.117.4 — 2026-11-19
+
+- fix: database and resources chapter numbers skip the empty cover, so games open at their chapter of the book
+
+## v0.117.3 — 2026-11-19
+
+- feat: database games carry their reference and source with a link to the book; opened games and books are marked
+
+## v0.117.2 — 2026-11-19
+
+- feat: play eval bar beside a square board with a chosen position, resizable tutor and foldable settings
+
+## v0.117.1 — 2026-11-19
+
+- feat: positions described in prose start book fragments; book comments read their moves in any notation against the main line
+
+## v0.117.0 — 2026-11-19
+
+- feat: analysis board with free play move list, editable text with FEN, book tools, downloads and new-board tabs
+
+## v0.116.5 — 2026-11-19
+
+- feat: resources books open from their EPUB in the browser with styles, images and headings, read again after a refresh
+
+## v0.116.4 — 2026-11-19
+
+- fix: a chapter opens at its beginning, not at its first move; top bar names the open book
+
 ## v0.116.3 — 2026-11-19
 
 - fix: training and pattern boards keep their square shape whatever the height of the side column
