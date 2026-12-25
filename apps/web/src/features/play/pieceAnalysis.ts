@@ -32,7 +32,8 @@ export function clearPieceAnalysis() { cache.clear() }
 
 const mateCp = (m: number) => (m > 0 ? 100000 - m : -100000 - m)
 
-function scoreOf(line: EngineLine | undefined): { cp: number; mate?: number } {
+/** A line's score for the side to move. */
+export function scoreOf(line: EngineLine | undefined): { cp: number; mate?: number } {
   if (!line) return { cp: 0 }
   if (line.mate !== undefined) return { cp: mateCp(line.mate), mate: line.mate }
   return { cp: line.scoreCp ?? 0 }
@@ -98,7 +99,7 @@ const WORDS: Record<Lang, { on: string; reply: string; none: string; mate: strin
   de: { on: 'auf', reply: 'Antwort', none: 'hat keine Züge.', mate: 'Matt' },
 }
 
-function score(m: PieceMove, lang: Lang): string {
+function score(m: Pick<PieceMove, 'cp' | 'mate'>, lang: Lang): string {
   if (m.mate !== undefined) return `${m.mate > 0 ? '' : '−'}${WORDS[lang].mate} ${Math.abs(m.mate)}`
   const v = (m.cp / 100).toFixed(2)
   return m.cp >= 0 ? `+${v}` : `−${v.slice(1)}`
@@ -152,4 +153,4 @@ export async function analyseSans(analyse: AnalysePosition, fen: string, sans: s
 }
 
 /** A score for a short display: +0.30, −1.20, mate 3. */
-export const formatScore = (m: PieceMove, lang: Lang) => score(m, lang)
+export const formatScore = (m: Pick<PieceMove, 'cp' | 'mate'>, lang: Lang) => score(m, lang)
