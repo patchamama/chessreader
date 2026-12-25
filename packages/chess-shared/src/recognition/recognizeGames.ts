@@ -373,14 +373,15 @@ export function recognizeGames(text: string, options: RecognizeOptions = {}): Re
 
     // A fresh "1." (white) when the current sequence already has a move 1 and
     // some moves → the start of a NEW game: the board restarts from the initial
-    // position. Post-result analysis uses higher move numbers (19., 20., …) and
+    // position. Squares and moves only named in the prose ("black is headed for
+    // a1") before the first one are not moves of the game. Post-result analysis uses higher move numbers (19., 20., …) and
     // stays in this game.
     if (token.type === 'move-number' && token.moveNumber === 1 && !token.isEllipsis) {
       // Inside a bracket opened in an EARLIER paragraph and never closed, a "1."
       // of a later paragraph is a new game ("Smith – Jones, London 1900 1. d4").
       const topLevel = (depth === 0 || (!openedInParagraph && !inClosedBracket.has(token)))
         && !(sawMove1 && !inFragment && isQuotedOpening(text, tokens, index, mainSans));
-      if (topLevel && (sawMove1 || inFragment) && (inFragment || current.some(t => t.type === 'move'))) {
+      if (topLevel && (sawMove1 || inFragment) && (inFragment || current.some(t => t.type === 'move' && !t.isolated))) {
         startNewGame();
         // Another "1." after a position described in prose is an alternative
         // first move from that position ("Si juegan 1.♖a3 … Lo correcto es 1.♘e4").
