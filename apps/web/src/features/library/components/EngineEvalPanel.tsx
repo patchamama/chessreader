@@ -1,5 +1,6 @@
 import { type EngineLinesState } from '../../../shared/stockfish/useEngineLines'
 import { useSettingsStore, STOCKFISH_VERSIONS } from '../../../shared/settings/settingsStore'
+import { scoreFromWhitePov } from '../../../shared/chess/diagramEvalFooter'
 import {
   formatScore,
   formatNps,
@@ -12,7 +13,7 @@ import { useNotation } from '../../../shared/chess/notation'
 interface EngineEvalPanelProps {
   fen: string
   /** Play the clicked PV move (UCI) on the board → triggers a fresh evaluation. */
-  onPlayUci: (uci: string) => void
+  onPlayLine: (moves: string[]) => void
   /**
    * Engine state, lifted to the parent (StudyBoard) so a single worker drives
    * both this panel and the board's best-move arrow.
@@ -31,10 +32,10 @@ function engineName(label: string): string {
  *
  *   (12.11) 1... ♚e1 2. ♛a7 … d=19 n=57289 nps=526K time:0s
  *
- * Each PV move is a button: clicking it plays that move on the board, which
+ * Each PV move is a button: clicking it plays the line up to that move, which
  * re-runs the engine on the new position with the current settings.
  */
-export function EngineEvalPanel({ fen, onPlayUci, engine }: EngineEvalPanelProps) {
+export function EngineEvalPanel({ fen, onPlayLine, engine }: EngineEvalPanelProps) {
   const stockfishVersion = useSettingsStore((s) => s.stockfishVersion)
   const name = engineName(STOCKFISH_VERSIONS[stockfishVersion].label)
 
@@ -51,7 +52,7 @@ export function EngineEvalPanel({ fen, onPlayUci, engine }: EngineEvalPanelProps
         <span className="italic opacity-50">{loading ? 'analizando…' : ''}</span>
       ) : (
         lines.map((line) => {
-          const score = formatScore(line)
+          const score = formatScore(scoreFromWhitePov(line, fen))
           const segments = pvToFigurineSegments(fen, line.pv).map((s) => ({ ...s, label: notation.line(s.label) }))
           const meta =
             `d=${line.depth}` +
@@ -67,7 +68,7 @@ export function EngineEvalPanel({ fen, onPlayUci, engine }: EngineEvalPanelProps
                   <button
                     type="button"
                     aria-label={label}
-                    onClick={() => onPlayUci(line.pv[pvIndex])}
+                    onClick={() => onPlayLine(line.pv.slice(0, pvIndex + 1))}
                     className="cursor-pointer rounded px-0.5 hover:bg-blue-100 hover:text-blue-700"
                   >
                     {label}

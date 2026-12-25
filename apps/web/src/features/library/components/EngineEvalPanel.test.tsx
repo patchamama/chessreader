@@ -33,7 +33,7 @@ describe('EngineEvalPanel', () => {
   })
 
   it('renders the engine label and the formatted info line', () => {
-    render(<EngineEvalPanel fen={FEN_WHITE} onPlayUci={vi.fn()} engine={mockState} />)
+    render(<EngineEvalPanel fen={FEN_WHITE} onPlayLine={vi.fn()} engine={mockState} />)
     expect(screen.getByText(/Stockfish 18 lite:/i)).toBeInTheDocument()
     // Score, depth, nodes, nps, time tokens all present.
     expect(screen.getByText(/\(12\.11\)/)).toBeInTheDocument()
@@ -44,29 +44,37 @@ describe('EngineEvalPanel', () => {
   })
 
   it('renders the PV with figurine glyphs as clickable buttons', () => {
-    render(<EngineEvalPanel fen={FEN_WHITE} onPlayUci={vi.fn()} engine={mockState} />)
+    render(<EngineEvalPanel fen={FEN_WHITE} onPlayLine={vi.fn()} engine={mockState} />)
     // First white move e4, then black e5, then white Nf3 → figurine knight.
     expect(screen.getByRole('button', { name: '1. e4' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /♞f3/ })).toBeInTheDocument()
   })
 
-  it('calls onPlayUci with the clicked move when a PV move is pressed', () => {
-    const onPlayUci = vi.fn()
-    render(<EngineEvalPanel fen={FEN_WHITE} onPlayUci={onPlayUci} engine={mockState} />)
+  it('plays the line up to the clicked move, not that move alone', () => {
+    const onPlayLine = vi.fn()
+    render(<EngineEvalPanel fen={FEN_WHITE} onPlayLine={onPlayLine} engine={mockState} />)
     fireEvent.click(screen.getByRole('button', { name: '1. e4' }))
-    expect(onPlayUci).toHaveBeenCalledWith('e2e4')
+    expect(onPlayLine).toHaveBeenCalledWith(['e2e4'])
+    fireEvent.click(screen.getByRole('button', { name: /♞f3/ }))
+    expect(onPlayLine).toHaveBeenLastCalledWith(['e2e4', 'e7e5', 'g1f3'])
+  })
+
+  it('gives the score from White\'s side when Black is to move', () => {
+    mockState = { ...mockState, lines: [{ idx: 1, pv: ['e7e5'], scoreCp: -24, depth: 19 }] }
+    render(<EngineEvalPanel fen="rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1" onPlayLine={vi.fn()} engine={mockState} />)
+    expect(screen.getByText('(0.24)')).toBeInTheDocument()
   })
 
   it('shows a loading hint and nothing else while analysing with no lines yet', () => {
     mockState = { lines: [], loading: true, depth: 0 }
-    render(<EngineEvalPanel fen={FEN_WHITE} onPlayUci={vi.fn()} engine={mockState} />)
+    render(<EngineEvalPanel fen={FEN_WHITE} onPlayLine={vi.fn()} engine={mockState} />)
     expect(screen.getByText(/Stockfish 18 lite:/i)).toBeInTheDocument()
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
   })
 
   it('writes the PV with the letters of the language when letters are chosen (S12)', () => {
     useSettingsStore.setState({ language: 'es', notationStyle: 'letters' })
-    render(<EngineEvalPanel fen={FEN_WHITE} onPlayUci={vi.fn()} engine={mockState} />)
+    render(<EngineEvalPanel fen={FEN_WHITE} onPlayLine={vi.fn()} engine={mockState} />)
     expect(screen.getByRole('button', { name: '2. Cf3' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /♞/ })).toBeNull()
   })

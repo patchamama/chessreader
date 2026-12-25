@@ -30,6 +30,15 @@ describe('EvalBar', () => {
     expect(screen.getByText('-0.5')).toBeInTheDocument()
   })
 
+  it('with Black to move, the engine speaks for Black: the bar still says who is better', () => {
+    mockUseStockfishEval.mockReturnValue({ loading: false, scoreCp: -30, depth: 15 })
+    const { rerender } = render(<EvalBar fen={'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1'} />)
+    expect(screen.getByText('+0.3')).toBeInTheDocument()
+    // A supplied score is already White's.
+    rerender(<EvalBar fen={'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1'} score={{ scoreCp: 120 }} />)
+    expect(screen.getByText('+1.2')).toBeInTheDocument()
+  })
+
   it('renders zero eval as 0.0', () => {
     mockUseStockfishEval.mockReturnValue({ loading: false, scoreCp: 0, depth: 15 })
     render(<EvalBar fen={STARTPOS} />)

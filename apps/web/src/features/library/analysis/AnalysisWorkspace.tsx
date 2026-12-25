@@ -4,6 +4,7 @@ import ChessBoardThemed from '../../../shared/chess/ChessBoard'
 import { NotationToggle } from '../../../shared/chess/NotationToggle'
 import { playLine } from '../../../shared/chess/playLine'
 import { useSettingsStore, type AppLanguage } from '../../../shared/settings/settingsStore'
+import { scoreFromWhitePov } from '../../../shared/chess/diagramEvalFooter'
 import { useEngineLines } from '../../../shared/stockfish/useEngineLines'
 import EvalBar from '../../viewer/components/EvalBar'
 import { EngineEvalPanel } from '../components/EngineEvalPanel'
@@ -131,7 +132,7 @@ export function AnalysisWorkspace({ title, work, onChange, comment, source }: {
 
   const engine = useEngineLines(fen)
   const best = engine.lines[0]
-  const evalScore = showEval && best ? { scoreCp: best.scoreCp, mate: best.mate, loading: engine.loading } : null
+  const evalScore = showEval && best ? { ...scoreFromWhitePov({ scoreCp: best.scoreCp, mate: best.mate }, fen), loading: engine.loading } : null
   const hints = useMoveHints(fen, selected?.square ?? null, moveHintsOn && !narration.view)
 
   const play = (from: string, to: string): boolean => {
@@ -141,6 +142,19 @@ export function AnalysisWorkspace({ title, work, onChange, comment, source }: {
     narration.clearView()
     onChange({ ...work, ...next, ply: ply + 1 })
     return true
+  }
+
+  const playEngineLine = (moves: string[]) => {
+    let next: Pick<typeof line, 'startFen' | 'moves'> | null = line
+    let at = ply
+    for (const uci of moves) {
+      next = lineAfterMove(next, at, uci.slice(0, 2), uci.slice(2, 4))
+      if (!next) return
+      at++
+    }
+    setSelected(null)
+    narration.clearView()
+    onChange({ ...work, ...next, ply: at })
   }
 
   const onSquareClick = (square: string) => {
@@ -252,7 +266,7 @@ export function AnalysisWorkspace({ title, work, onChange, comment, source }: {
               <button type="button" className={button} aria-label={t.next} disabled={ply >= total} onClick={() => go(ply + 1)}>▶</button>
               <button type="button" className={button} aria-label={t.last} disabled={ply >= total} onClick={() => go(total)}>⏭</button>
             </div>
-            {showEval && <EngineEvalPanel fen={fen} engine={engine} onPlayUci={(uci) => { play(uci.slice(0, 2), uci.slice(2, 4)) }} />}
+            {showEval && <EngineEvalPanel fen={fen} engine={engine} onPlayLine={playEngineLine} />}
           </div>
         )}
 

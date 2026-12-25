@@ -20,6 +20,7 @@ import { AnnotationToolbar } from './AnnotationToolbar'
 import { PenCanvas } from './PenCanvas'
 import { VariationChooser } from './VariationChooser'
 import { EngineEvalPanel } from './EngineEvalPanel'
+import { scoreFromWhitePov } from '../../../shared/chess/diagramEvalFooter'
 import { useEngineLines } from '../../../shared/stockfish/useEngineLines'
 import { buildBoardArrows, ENGINE_ARROW_COLOR, PREMOVE_ARROW_COLOR } from '../utils/engineArrows'
 import { useMoveSound } from '../../../shared/chess/useMoveSound'
@@ -200,7 +201,7 @@ export function StudyBoard() {
   const engineBest = engine.lines[0]
   const evalBarScore =
     showEval && engineBest
-      ? { scoreCp: engineBest.scoreCp, mate: engineBest.mate, loading: engine.loading }
+      ? { ...scoreFromWhitePov({ scoreCp: engineBest.scoreCp, mate: engineBest.mate }, fen), loading: engine.loading }
       : null
 
   // Narration cues: what the commentary being read says, lit on the board.
@@ -365,14 +366,14 @@ export function StudyBoard() {
   // show whose turn it is from the live position.
   const statusRow = <MoveStatusRow fen={fen} node={!playFen && activeGame ? nav.node : null} />
 
-  // Play an engine PV move (UCI) on the board. Splitting from/to lets us reuse
-  // the click-to-move machinery; the new position re-runs the engine.
-  const playUci = (uci: string) => {
-    playMove(uci.slice(0, 2), uci.slice(2, 4), baseFen)
+  // Play an engine line (UCI moves) on the board, reusing the click-to-move
+  // machinery; the new position re-runs the engine.
+  const playLine = (moves: string[]) => {
+    for (const uci of moves) if (!playMove(uci.slice(0, 2), uci.slice(2, 4), baseFen)) return
   }
 
   const evalPanel = showEval ? (
-    <EngineEvalPanel fen={fen} onPlayUci={playUci} engine={engine} />
+    <EngineEvalPanel fen={fen} onPlayLine={playLine} engine={engine} />
   ) : null
 
   return (

@@ -1,6 +1,8 @@
 import { useStockfishEval } from '../../../shared/stockfish/useStockfishEval'
+import { scoreFromWhitePov } from '../../../shared/chess/diagramEvalFooter'
 import { useSettingsStore } from '../../../shared/settings/settingsStore'
 
+/** A score from White's side: positive when White is better, whoever is to move. */
 export interface SuppliedScore {
   scoreCp?: number
   mate?: number
@@ -30,7 +32,7 @@ export default function EvalBar({ fen, direction: directionProp, score }: EvalBa
   const own = useStockfishEval(fen, !score)
   const { loading, scoreCp, mate, depth } = score
     ? { loading: score.loading ?? false, scoreCp: score.scoreCp, mate: score.mate, depth: undefined }
-    : own
+    : { loading: own.loading, depth: own.depth, scoreCp: undefined, mate: undefined, ...scoreFromWhitePov({ scoreCp: own.scoreCp, mate: own.mate }, fen) }
   const directionStore = useSettingsStore((s) => s.evalBarDirection)
   const direction = directionProp ?? directionStore
 

@@ -1,5 +1,6 @@
 import { Chess, type Square } from 'chess.js'
 import { useEngineLines, type EngineLine } from '../../../shared/stockfish/useEngineLines'
+import { scoreFromWhitePov } from '../../../shared/chess/diagramEvalFooter'
 import { useNotation } from '../../../shared/chess/notation'
 
 interface EngineLinesProps {
@@ -7,7 +8,7 @@ interface EngineLinesProps {
   onPreviewFen: (fen: string | null) => void
 }
 
-function formatScore(line: EngineLine): string {
+function formatScore(line: Pick<EngineLine, 'scoreCp' | 'mate'>): string {
   if (line.mate !== undefined)
     return line.mate > 0 ? '+M' + line.mate : '-M' + Math.abs(line.mate)
   if (line.scoreCp !== undefined) {
@@ -83,7 +84,7 @@ export default function EngineLines({ fen, onPreviewFen }: EngineLinesProps) {
   const best = lines[0]
   if (!best) return null
 
-  const score = formatScore(best)
+  const score = formatScore(scoreFromWhitePov(best, fen))
   const segments = pvToSegments(fen, best.pv)
 
   return (
