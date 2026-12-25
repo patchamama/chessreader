@@ -90,6 +90,16 @@ export function moverCp(score: Score, color: Color): number {
   return s * (score.cp ?? 0)
 }
 
+/** An evaluation as a teacher says it: "White is clearly better". */
+export function verdictWords(score: Score): string {
+  if (score.mate !== undefined && score.mate !== 0) return `${score.mate > 0 ? 'White' : 'Black'} has a forced mate`
+  const cp = score.cp ?? 0
+  const size = Math.abs(cp)
+  if (size < 50) return 'the game is level'
+  const side = cp > 0 ? 'White' : 'Black'
+  return `${side} is ${size < 120 ? 'a little better' : size < 300 ? 'clearly better' : 'winning'}`
+}
+
 /** "+1.8", "−0.4", "mate in 3", "being mated in 2": a score as the mover sees it. */
 export function moverScoreText(score: Score, color: Color): string {
   const s = sign(color)
@@ -197,6 +207,8 @@ export interface MomentFacts {
   group: ExchangeGroup
   ending: Ending
   patterns: MomentPattern[]
+  /** What the app's own detectors found in the move, as sentences checked against the board. */
+  insights?: string[]
 }
 
 const label = (p: PlyInput) => `${p.moveNumber}${p.color === 'white' ? '.' : '...'}${p.san}`

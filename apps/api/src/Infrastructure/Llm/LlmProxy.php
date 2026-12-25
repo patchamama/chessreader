@@ -30,6 +30,8 @@ final class LlmProxy
     private const MAX_MESSAGES = 100;
     private const MAX_IMAGES = 8;
     private const MAX_TOKENS = 64000;
+    /** Reasoning models spend the limit thinking before they write: a smaller one always comes back cut. */
+    private const MIN_ANSWER_TOKENS = 8000;
     private const MAX_RESPONSE = 4_194_304;
     private const COMPLETE_TIMEOUT = 300;
     private const MODELS_TIMEOUT = 20;
@@ -75,7 +77,7 @@ final class LlmProxy
         $body = ['model' => $c['model'], 'messages' => $messages];
         if ($r['maxTokens'] !== null) {
             // OpenAI's newer models take only max_completion_tokens; Ollama and compatible servers read max_tokens.
-            $body[$c['provider'] === 'openai' ? 'max_completion_tokens' : 'max_tokens'] = $r['maxTokens'];
+            $body[$c['provider'] === 'openai' ? 'max_completion_tokens' : 'max_tokens'] = max($r['maxTokens'], self::MIN_ANSWER_TOKENS);
         }
         if ($r['json'] !== null) {
             $body['response_format'] = ['type' => 'json_object'];

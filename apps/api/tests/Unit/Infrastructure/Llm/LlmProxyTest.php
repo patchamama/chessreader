@@ -82,7 +82,7 @@ final class LlmProxyTest extends TestCase
                 ['role' => 'system', 'content' => 'SYS'],
                 ['role' => 'user', 'content' => [['type' => 'text', 'text' => 'Look'], ['type' => 'image_url', 'image_url' => ['url' => self::PNG]]]],
             ],
-            'max_completion_tokens' => 50,
+            'max_completion_tokens' => 8000,
             'response_format' => ['type' => 'json_object'],
         ], $this->sentBody());
     }
@@ -125,7 +125,7 @@ final class LlmProxyTest extends TestCase
         self::assertSame('http://localhost:11434/v1/chat/completions', (string) $this->sent[0]['request']->getUri());
         self::assertSame(['localhost:11434:127.0.0.1'], $this->sent[0]['options']['curl'][CURLOPT_RESOLVE]);
         self::assertSame('', $this->sent[0]['request']->getHeaderLine('Authorization'));
-        self::assertSame(9, $this->sentBody()['max_tokens']);
+        self::assertSame(8000, $this->sentBody()['max_tokens']);
     }
 
     public function testLiteralLoopbackAddressesAreAllowed(): void

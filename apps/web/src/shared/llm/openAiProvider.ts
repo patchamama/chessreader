@@ -27,6 +27,12 @@ async function errorDetail(response: Response): Promise<string | undefined> {
   return typeof e === 'string' ? e : e?.message
 }
 
+/**
+ * The least room given to an answer. Reasoning models spend the limit thinking
+ * before they write: with a few hundred tokens the answer always comes back cut.
+ */
+export const MIN_ANSWER_TOKENS = 8000
+
 /** OpenAI chat completions; also Ollama's and any OpenAI-compatible server's. Images go as data URLs. */
 export async function completeOpenAi(config: LlmConfig, request: LlmRequest): Promise<LlmResult> {
   const messages: unknown[] = []
@@ -38,7 +44,7 @@ export async function completeOpenAi(config: LlmConfig, request: LlmRequest): Pr
   }
   const body: Record<string, unknown> = { model: config.model.trim(), messages }
   // OpenAI's newer models take only max_completion_tokens; Ollama and compatible servers read max_tokens.
-  if (request.maxTokens) body[config.provider === 'openai' ? 'max_completion_tokens' : 'max_tokens'] = request.maxTokens
+  if (request.maxTokens) body[config.provider === 'openai' ? 'max_completion_tokens' : 'max_tokens'] = Math.max(request.maxTokens, MIN_ANSWER_TOKENS)
   if (request.json) body.response_format = { type: 'json_object' }
   const response = await call(config, `${apiRoot(config)}/chat/completions`, { method: 'POST', headers: headers(config), body: JSON.stringify(body) })
   if (!response.ok) throw httpError(config.provider, response.status, await errorDetail(response))

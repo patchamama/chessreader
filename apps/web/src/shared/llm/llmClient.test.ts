@@ -112,7 +112,8 @@ describe('complete, straight from the browser', () => {
     expect((calls[0].init.headers as Record<string, string>).Authorization).toBe('Bearer sk-test')
     expect(body(calls[0])).toEqual({
       model: 'gpt-x',
-      max_completion_tokens: 50,
+      // Never less than a reasoning model needs to think before it answers.
+      max_completion_tokens: 8000,
       response_format: { type: 'json_object' },
       messages: [
         { role: 'system', content: 'SYS' },
@@ -145,7 +146,7 @@ describe('complete, straight from the browser', () => {
     expect(calls[0].url).toBe('http://localhost:11434/v1/chat/completions')
     expect((calls[0].init.headers as Record<string, string>).Authorization).toBeUndefined()
     await complete(ollama, { messages: [{ role: 'user', text: 'x' }], maxTokens: 9 }).catch(() => null)
-    expect(body(calls[1]).max_tokens).toBe(9)
+    expect(body(calls[1]).max_tokens).toBe(8000)
     const error = await complete(ollama, { messages: [{ role: 'user', text: 'x' }] }).catch((e: LlmError) => e)
     expect(error).toMatchObject({ code: 'network' })
     expect((error as Error).message).toContain('OLLAMA_ORIGINS')

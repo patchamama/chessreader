@@ -83,17 +83,32 @@ describe('the answer of the model (S5)', () => {
     expect(() => parseMomentComment('{"text": "x"}')).toThrow()
   })
 
-  it('accepts the moves of the facts in the letters of the language and the evaluations of the facts', () => {
-    expect(validateMomentComment(facts, 'Cxf7 entrega un caballo por un peón, pero la evaluación pasa de +0.3 a +1.5 y sigue Dxf3+.')).toEqual(['move not in the facts: Dxf3+'])
-    expect(validateMomentComment(facts, 'Cxf7 entrega un caballo por un peón, pero la evaluación pasa de +0,3 a +1,5; tras Rxf7 llega Df3+.')).toEqual([])
+  it('accepts the moves of the facts in the letters of the language', () => {
+    expect(validateMomentComment(facts, 'Cxf7 entrega un caballo por un peón y sigue Dxf3+.')).toEqual(['move not in the facts: Dxf3+'])
+    expect(validateMomentComment(facts, 'Cxf7 entrega un caballo por un peón, pero tras Rxf7 llega Df3+ y el rey queda al aire.')).toEqual([])
   })
 
   it('flags a move that is not in the facts', () => {
     expect(validateMomentComment(facts, 'The knight goes to Nxh8 at once.')).toEqual(['move not in the facts: Nxh8'])
   })
 
-  it('flags an evaluation that is not in the facts', () => {
-    expect(validateMomentComment(facts, 'Nxf7 raises the evaluation to +4.5.')).toEqual(['evaluation not in the facts: +4.5'])
+  it('flags an engine figure, true or not: a teacher says it in words', () => {
+    expect(validateMomentComment(facts, 'Nxf7 raises the evaluation to +4.5.')).toEqual(['engine figure: +4.5 (say it in words)'])
+    expect(validateMomentComment(facts, 'Nxf7 raises it to +1.5.')).toEqual(['engine figure: +1.5 (say it in words)'])
+  })
+
+  it('flags a piece said to be where it never stands in the lines given', () => {
+    expect(validateMomentComment(facts, 'The bishop on c4 and the queen on f3 aim at the king.')).toEqual([])
+    expect(validateMomentComment(facts, 'El alfil de c4 y el caballo en d5 deciden.')).toEqual([])
+    expect(validateMomentComment(facts, 'El alfil de g2 apunta al rey.')).toEqual(['no bishop on g2 in the position or the lines'])
+    expect(validateMomentComment(facts, 'Der Turm auf d5 hängt.')).toEqual(['no rook on d5 in the position or the lines'])
+  })
+
+  it('flags a piece written as a lone letter and English colour names in another language', () => {
+    expect(validateMomentComment(facts, 'El C de f7 decide.', 'es')).toEqual(['a piece written as a lone letter: C (write its name)'])
+    expect(validateMomentComment(facts, 'White recobra el peón.', 'es')).toEqual(['English word in the remark: White'])
+    expect(validateMomentComment(facts, 'White regains the pawn with a tempo.', 'en')).toEqual([])
+    expect(validateMomentComment(facts, 'A bold move: Nxf7 drags the king out.', 'en')).toEqual([])
   })
 
   it('flags an empty or long answer', () => {
@@ -103,6 +118,25 @@ describe('the answer of the model (S5)', () => {
 
   it('does not take the square of a move for an invention', () => {
     expect(validateMomentComment(facts, 'Nxf7 attacks the king, the f7 pawn falls and Kxf7 is forced.')).toEqual([])
+  })
+})
+
+describe('what a teacher adds to the engine facts', () => {
+  const plies = buildPlies(SANS, flat(SANS.length, 30, { 11: { cp: 150 }, 12: { cp: 180 }, 13: { cp: 180 }, 14: { cp: 150 } }))
+  const facts = momentFacts(plies, 10)
+
+  it('tells the verdict in words and the findings of the app', () => {
+    const text = momentFactsText({ ...facts, insights: ['Fork: the knight attacks the queen and the rook.'] })
+    expect(text).toContain('Verdict in words: before the move the game is level; after it White is clearly better.')
+    expect(text).toContain('Verified findings: Fork: the knight attacks the queen and the rook.')
+    expect(momentFactsText(facts)).not.toContain('Verified findings')
+  })
+
+  it('asks for the idea, the reason on the board and something to take away, without figures', () => {
+    const p = momentCommentPrompt(facts, { lang: 'es', level: 3, said: ['Nf3 desarrolla con ataque.'] })
+    expect(p.system).toMatch(/take away/)
+    expect(p.system).toMatch(/Never write engine figures/)
+    expect(p.messages[0].text).toContain('Already said in this game (do not repeat it): "Nf3 desarrolla con ataque."')
   })
 })
 
@@ -145,6 +179,21 @@ describe('commentGameWithAi (S5)', () => {
       complete: async () => ({ text: 'no json', model: 'fake' }),
     })
     expect(garbage).toBe(template)
+  })
+
+  it('asks once more, naming the problems, when the answer is flagged', async () => {
+    fakeEngine()
+    const asked: LlmRequest[] = []
+    const body = await commentGameWithAi({
+      games: recognizeGames(TEXT), gameIndex: 0, text: TEXT, options: OPTIONS,
+      complete: async (r) => {
+        asked.push(r)
+        return { text: r.messages.length > 1 ? '{"comment": "The king is dragged into the open."}' : '{"comment": "Nxh8 wins."}', model: 'fake' }
+      },
+    })
+    expect(body).toContain('The king is dragged into the open.')
+    const again = asked.find((r) => r.messages.length > 1)!
+    expect(again.messages.at(-1)!.text).toContain('move not in the facts: Nxh8')
   })
 
   it('reports progress up to the end and stops when aborted', async () => {
