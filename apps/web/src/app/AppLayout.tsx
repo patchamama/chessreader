@@ -52,7 +52,7 @@ export default function AppLayout() {
     <div
       data-testid="app-root"
       data-layout={fit ? 'fit' : 'page'}
-      className={fit ? 'flex flex-col overflow-hidden' : 'min-h-screen'}
+      className={fit ? 'flex flex-col overflow-clip' : 'min-h-screen'}
       style={{
         ...(fit ? { height: '100dvh', paddingBottom: settings.statusFooter ? FOOTER_HEIGHT : 0 } : {}),
         backgroundColor: settings.bgColor,

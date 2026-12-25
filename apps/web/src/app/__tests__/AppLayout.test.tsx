@@ -102,7 +102,7 @@ describe('AppLayout fits the reader to the window (S4)', () => {
     expect(root.dataset.layout).toBe('fit')
     expect(root.style.height).toBe('100dvh')
     expect(root.style.paddingBottom).toBe(`${FOOTER_HEIGHT}px`)
-    expect(root.className).toContain('overflow-hidden')
+    expect(root.className).toContain('overflow-clip')
     const main = screen.getByRole('main')
     expect(main.className).toContain('flex-1')
     expect(main.className).toContain('min-h-0')

@@ -1223,7 +1223,7 @@ export default function BookReader({ bookId: bookIdProp }: { bookId?: number } =
 
   return (
     // Fills the height the app layout gives it (the window minus the banner and the status footer, S4).
-    <div data-testid="book-reader" className="flex min-h-0 flex-1 flex-col overflow-hidden bg-slate-50">
+    <div data-testid="book-reader" className="flex min-h-0 flex-1 flex-col overflow-clip bg-slate-50">
       <style dangerouslySetInnerHTML={{ __html: epubCss + PENDING_SUGGESTION_CSS + GUIDE_CHIPS_CSS }} />
 
       {/* ── Sticky nav bar ── */}
