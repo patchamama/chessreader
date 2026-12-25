@@ -23,6 +23,8 @@
 //               the model is asked once more when something is left.
 // --redo        writes again the comments that already have a universal text, and
 //               removes their translations, which were made from the old one.
+// --again-same  asks once more, for other words, for the texts that came back equal to
+//               their original; a refused answer leaves the text it had.
 // --reasoning   reasoning effort sent to the model ("none" for models that think).
 //
 // Resumable: a (comment, language) that already has a comment_translations row
@@ -31,6 +33,7 @@
 // <comments.sqlite>.review.jsonl, appended) with its problems, like every
 // other proposal, for a human to check.
 import { withoutEngineDump, withoutHangingNumber } from './commentText.mjs'
+import { moveMismatches, readableMoves } from './moveCheck.mjs'
 import { appendFileSync, existsSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { pathToFileURL } from 'node:url'
@@ -131,6 +134,21 @@ export function universalPromptV3(c) {
     ].join('\n'),
     user: `Position (FEN): ${c.fen}\nLast move: ${c.move}\nComment:\n${c.text}`,
   }
+}
+
+/** The second look at a comment that came back as it was. */
+export function universalPromptAgain(c) {
+  const prompt = universalPromptV3(c)
+  return {
+    ...prompt,
+    system: prompt.system.replace('If the comment is already fine, return it unchanged.', 'Tell it in your own words: other sentences, clear and simple, with every idea, evaluation, reason and doubt of the original and nothing else. Do not copy its sentences; only the words of a quotation stay as they are.'),
+  }
+}
+
+/** The same words and moves, whatever the punctuation, capitals or piece letters. */
+const sameText = (a, b) => {
+  const plain = (t) => t.normalize('NFKC').replace(/[^\p{L}\p{N}♔-♟]+/gu, '').toLowerCase()
+  return plain(a) === plain(b)
 }
 
 const REFERENCE = /(?<![\p{L}])(?:(?:v[eé]ase|ver|see|siehe|voir)\s+(?:la\s+|the\s+|die\s+)?(?:partidas?|games?|diagramas?|diagrams?|p[aá]g|page|note|nota|tomo|volume|next note)|partidas?\s+n[uú]ms?\.?\s*\d+|(?:game|partie)\s+(?:no\.?\s*)?\d+\b|tomo\s+[IVX\d]+|(?:next|previous) note|Stockfish\s*[\d.]*\s*eval)/iu
@@ -261,7 +279,8 @@ export function validateRewrite(original, proposal, { removal = 'strict', move }
   const missing = (removal === 'moderate' ? unexcused(original, removed, move) : removed).map((m) => m[0])
   if (missing.length) problems.push(`moves missing from the proposal: ${[...new Set(missing)].join(', ')}`)
   // Stricter than the app's check: an unattended batch must not invent moves either.
-  const known = new Set(moveKeys(original))
+  // The commented move may be named: it is the one on the board.
+  const known = new Set([...moveKeys(original), ...(removal === 'moderate' && move ? moveKeys(move) : [])])
   const added = [...text.matchAll(MOVE_RE)].filter((m) => !known.has(moveKeys(m[0])[0])).map((m) => m[0])
   if (added.length) problems.push(`moves added to the proposal: ${[...new Set(added)].join(', ')}`)
   return problems
@@ -375,23 +394,34 @@ export async function translateComments(opts, { fetchImpl = fetch, sleep = (ms) 
       if (!done.dryRun && done.action === 'universal') redone.add(done.id)
     }
   }
+  // --again-same asks once more for the texts that came back as the original; the review file tells which ones were asked already.
+  const repeated = new Set()
+  if (opts.againSame && existsSync(reviewPath)) {
+    for (const line of readFileSync(reviewPath, 'utf8').split('\n')) {
+      if (!line.includes('"again":true')) continue
+      const done = JSON.parse(line)
+      if (!done.dryRun && done.status !== 'failed') repeated.add(done.id)
+    }
+  }
   const summary = { comments: 0, accepted: 0, written: 0, rejected: 0, failed: 0, skipped: 0, dropped: 0 }
   let calls = 0
 
   const propose = async (c, action, lang, prompt, source, config, retry = !!opts.v3 && action === 'universal') => {
     if (calls++ > 0 && opts.delayMs) await sleep(opts.delayMs)
-    const line = { id: c.id, lang, action, original: source, proposal: null, problems: [], model: config.model, status: 'failed' }
+    const line = { id: c.id, lang, action, original: source, proposal: null, problems: [], model: config.model, status: 'failed', ...(prompt.again ? { again: true } : {}) }
     try {
       const answer = await complete(prompt, config)
       line.model = answer.model
       const parsed = opts.v2 ? parseAiAnswer(answer.content) : { text: parseAiText(answer.content), skip: false }
       if (parsed.skip) {
         if (action !== 'universal') throw new Error('a translation cannot be skipped')
-        line.status = 'dropped'
+        // The first look found it useful: a second one does not take it away.
+        line.status = prompt.again ? 'kept' : 'dropped'
       } else {
-        line.proposal = parsed.text
+        // The stored moves are figurines, also the one the model took from the label.
+        line.proposal = opts.v3 && action === 'universal' ? toFigurines(parsed.text, 'en') : parsed.text
         line.problems = validateRewrite(source, line.proposal, { removal: opts.v2 && action === 'universal' ? opts.removal ?? 'moderate' : 'strict', move: moveLabel(c) })
-        if (opts.v3 && action === 'universal') line.problems.push(...leftovers(line.proposal, { lang: c.lang, players: [c.white, c.black], original: c.text }))
+        if (opts.v3 && action === 'universal') line.problems.push(...leftovers(line.proposal, { lang: c.lang, players: [c.white, c.black], original: c.text }), ...moveMismatches(c.text, line.proposal, { lang: c.lang, move: moveLabel(c) }))
         if (line.problems.length && retry) {
           const more = [{ role: 'assistant', content: answer.content }, { role: 'user', content: `That text cannot be used: ${line.problems.join('; ')}. Write it again without those problems, with the same JSON.` }]
           return propose(c, action, lang, { ...prompt, more }, source, config, false)
@@ -404,6 +434,7 @@ export async function translateComments(opts, { fetchImpl = fetch, sleep = (ms) 
     }
     if (opts.dryRun) line.dryRun = true
     appendFileSync(reviewPath, JSON.stringify(line) + '\n')
+    if (line.status === 'kept') return null
     if (line.status === 'dropped') {
       summary.dropped++
       if (!opts.dryRun) { insert.run(c.id, lang, ''); summary.written++ }
@@ -420,14 +451,21 @@ export async function translateComments(opts, { fetchImpl = fetch, sleep = (ms) 
     const own = redo ? undefined : existing.get(c.id, c.lang)?.text
     if (opts.onlyLang && c.lang !== opts.onlyLang) return
     const todo = opts.phase === 'normalize' ? [] : langs.filter((l) => l !== c.lang && existing.get(c.id, l) === undefined)
+    const text = opts.v3 ? withoutHangingNumber(withoutEngineDump(toFigurines(readableMoves(c.text, c.lang), 'en'))) : opts.v2 ? toFigurines(c.text, 'en') : c.text
+    const input = { text, lang: c.lang, fen: `${c.position} 0 1`, move: opts.v3 ? toFigurines(moveLabel(c), 'en') : moveLabel(c) }
+    if (opts.againSame && own && !repeated.has(c.id) && sameText(own, text)) {
+      summary.comments++
+      const made = await propose(c, 'universal', c.lang, { ...universalPromptAgain(input), again: true }, text, llm)
+      // A refused answer leaves the text it had; a new one makes its translations out of date.
+      if (made && !opts.dryRun) removeOthers.run(c.id, c.lang)
+      return
+    }
     const universalDue = opts.universal && own === undefined && opts.phase !== 'translate'
     // Translating comes after standardising: a comment not standardised yet waits for its turn.
     if (opts.phase === 'translate' && opts.universal && own === undefined) { summary.skipped++; return }
     // An empty own-language row marks a comment dropped as not universal: nothing more is done with it.
     if (own === '' || (!todo.length && !universalDue)) { summary.skipped++; return }
     summary.comments++
-    const text = opts.v3 ? withoutHangingNumber(withoutEngineDump(toFigurines(c.text, 'en'))) : opts.v2 ? toFigurines(c.text, 'en') : c.text
-    const input = { text, lang: c.lang, fen: `${c.position} 0 1`, move: moveLabel(c) }
     let source = opts.universal ? own ?? null : null
     if (universalDue) {
       const made = await propose(c, 'universal', c.lang, (opts.v3 ? universalPromptV3 : opts.v2 ? universalPromptV2 : universalPrompt)(input), text, llm)
@@ -481,6 +519,7 @@ function parseArgs(argv) {
     else if (a === '--v2') flags.v2 = true
     else if (a === '--v3') { flags.v2 = true; flags.v3 = true }
     else if (a === '--redo') flags.redo = true
+    else if (a === '--again-same') flags.againSame = true
     else if (a === '--reasoning') flags.reasoning = value()
     else if (a === '--translate-model') flags.translateModel = value()
     else if (a === '--concurrency') flags.concurrency = Number(value())

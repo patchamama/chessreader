@@ -170,6 +170,11 @@ LLM_API_KEY=... node scripts/translate-comments.mjs <comments.sqlite> --v3 --red
   translations, made from the old one: run `--phase translate` afterwards. A
   stopped run goes on where it was (it reads the review file). Work on a copy
   of the database.
+- A move must keep its piece, its number and its side; only the commented move
+  may be named when the original does not. Cyrillic look-alikes of a scan and
+  Spanish letters (`Ch5`) are made readable before asking.
+- `--again-same` asks once more, for other words, for the texts that came back
+  equal to their original. A refused answer leaves the text it had.
 - When the server stops answering, the run waits for it, up to two hours.
 - `--reasoning none` for models that think: they may spend the answer thinking.
 
@@ -193,6 +198,13 @@ orders, deepseek-v4-flash beats glm5.3-flash 22 to 5 (judge gemma4) and 21 to 12
 A rewrite that speaks of the other side, or gives a side an extra pawn or piece
 the original does not mention, is refused. A side guessed wrongly when the
 original names none ("I was forced to...") is not caught.
+
+The last check, on the finished database:
+
+```sh
+node scripts/check-standardised.mjs <comments.sqlite>        # lists wrong moves, exits 1
+node scripts/check-standardised.mjs <comments.sqlite> --fix  # removes them; run the rewriting again
+```
 
 ### Comparing the books with the original games
 

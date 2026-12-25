@@ -353,6 +353,72 @@ describe('v3: asking again and doing it over', () => {
     expect(calls[0].body.chat_template_kwargs).toBeUndefined()
   })
 
+  it('asks again when a move changes its piece, and refuses it when it still does', async () => {
+    const { calls, fetchImpl } = endpoint(() => JSON.stringify({ text: 'After 12...♗b6 Black eyes c4 and d5.' }))
+    const summary = await run(V3, fetchImpl)
+    expect(calls).toHaveLength(2)
+    expect(calls[1].body.messages.at(-1).content).toContain('the original does not have the move 12...♗b6')
+    expect(summary).toMatchObject({ accepted: 0, rejected: 1 })
+    expect(rows()).toEqual([])
+  })
+
+  it('accepts a text that names the commented move although the original does not', async () => {
+    const db = new DatabaseSync(dbPath)
+    db.exec("UPDATE position_comments SET text = 'The knight eyes c4 and d5.' WHERE id = 2")
+    db.close()
+    const { fetchImpl } = endpoint(() => JSON.stringify({ text: '12...♘b6 eyes c4 and d5.' }))
+    expect(await run(V3, fetchImpl)).toMatchObject({ accepted: 1, rejected: 0 })
+  })
+
+  it('stores figurines when the model copies the commented move with letters', async () => {
+    const { calls, fetchImpl } = endpoint(() => JSON.stringify({ text: '12...Nb6 eyes c4 and d5.' }))
+    await run(V3, fetchImpl)
+    expect(userText(calls[0].body)).toContain('Last move: 12...♘b6')
+    expect(rows()[0].text).toBe('12...♘b6 eyes c4 and d5.')
+  })
+
+  it('gives the model the moves of a scan in figurines and Latin letters', async () => {
+    const db = new DatabaseSync(dbPath)
+    db.exec("UPDATE position_comments SET lang = 'es', text = 'Evita Ch5 y 13 Nхе4.' WHERE id = 2")
+    db.close()
+    const { calls, fetchImpl } = endpoint(() => JSON.stringify({ text: 'Evita ♘h5 y 13 ♘xe4.' }))
+    expect(await run(V3, fetchImpl)).toMatchObject({ accepted: 1 })
+    expect(userText(calls[0].body)).toContain('Evita ♘h5 y 13 ♘xe4.')
+  })
+
+  describe('--again-same', () => {
+    const SAME = 'After 12...♘b6 the knight eyes c4 and d5.'
+    const store = (text) => {
+      const db = new DatabaseSync(dbPath)
+      db.exec(`DELETE FROM comment_translations; INSERT INTO comment_translations VALUES (2, 'en', '${text}'), (2, 'es', 'traducido')`)
+      db.close()
+    }
+    it('asks again, for other words, a text that came back as the original, once', async () => {
+      store(SAME)
+      const { calls, fetchImpl } = endpoint(() => JSON.stringify({ text: 'With 12...♘b6 Black aims the knight at c4 and d5.' }))
+      await run(V3, fetchImpl)
+      expect(calls).toHaveLength(0)
+      expect(await run({ ...V3, againSame: true }, fetchImpl)).toMatchObject({ accepted: 1 })
+      expect(calls[0].body.messages[0].content).toContain('in your own words')
+      expect(rows()).toEqual([{ comment_id: 2, lang: 'en', text: 'With 12...♘b6 Black aims the knight at c4 and d5.' }])
+      store(SAME)
+      await run({ ...V3, againSame: true }, fetchImpl)
+      expect(calls).toHaveLength(1)
+    })
+    it('leaves a text that already differs from the original', async () => {
+      store('12...♘b6 looks at c4 and d5.')
+      const { calls, fetchImpl } = endpoint(() => '{}')
+      await run({ ...V3, againSame: true }, fetchImpl)
+      expect(calls).toHaveLength(0)
+    })
+    it.each([['a wrong move', { text: '12...♗b6 looks at c4 and d5.' }], ['nothing useful', { text: '', skip: true }]])('keeps the text it had when the second answer brings %s', async (_, answer) => {
+      store(SAME)
+      const { fetchImpl } = endpoint(() => JSON.stringify(answer))
+      expect(await run({ ...V3, againSame: true }, fetchImpl)).toMatchObject({ accepted: 0, dropped: 0 })
+      expect(rows().map((r) => r.text)).toEqual([SAME, 'traducido'])
+    })
+  })
+
   it('turns the thinking of GLM off with its own switch', async () => {
     const { calls, fetchImpl } = endpoint(() => JSON.stringify({ text: 'After 12...♘b6 the knight eyes c4 and d5.' }))
     await run({ ...V3, model: 'nan/glm5.3-flash', reasoning: 'none' }, fetchImpl)

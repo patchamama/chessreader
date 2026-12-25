@@ -12,6 +12,9 @@ Every version of ChessReader, newest first: the date of its tag and the commits 
 - fix(recognition): an opening or a match in a heading is not a pair of players
 - fix(commentary): tell a trap that lasts several moves only once
 - fix(commentary): refuse pieces that are not on the board and figures with the wrong sign
+- feat(comments): refuse a rewrite that changes sides or adds material
+- fix(comments): wait for a model server that stops answering
+- feat(comments): check that every move of a standardised comment is in its original, and ask again for those left unchanged
 
 ## v0.151.0 — 2026-12-25
 

@@ -22,6 +22,8 @@ Constraints: book text is copyrighted, so excerpts stay out of git and of any pu
 - S11 (2026-12-25) "revises los comentarios anonimizados o estandarizados de la base de datos, si se pueden mejorar, pues se hizo anteriormente con modelos no tan buenos y me gustaría que uses deepseek-v4-flash para ello o glm5.3-flash evaluando cuál lo hace mejor."
 - S12 (2026-12-25) "También prueba estos dos modelos para comentador."
 - S13 (2026-12-25) Improve the content of `chessreader-resources`: "te autorizo a acceder a chessreader-resources y acceder a los comentarios estandarizados y demás info que hay ahí pues me interesa que mejores cosas ahí". Local branch only (assumption: publishing waits for the user).
+- S14 (2026-12-25) Last test of the standardised comments: "hacer al final un test de que las jugadas que se  comentan o encuentran en las normalizaciones aparezcan también en los comentarios originales, sino coinciden, hay que volver a generar la normalización." Assumption: the commented move itself may be named.
+- S15 (2026-12-25) "tambien volver a repetir todas las que coinciden el original del resultado de la normalizacion"
 
 ## Tasks
 
@@ -35,6 +37,7 @@ Constraints: book text is copyrighted, so excerpts stay out of git and of any pu
 - [ ] T8 (S11) Standardised comments: compare models, redo them in a copy of the database. Inline.
 - [x] T9 (S12) The same models as commentator, in the blind exercise. Inline. Evidence: glm5.3-flash 31/34 and 20/34, deepseek-v4-flash 30/38 and 18/38, 12% false claims both.
 - [ ] T10 (S13) Resources repository: rebuilt comments on local branch `feat/rebuilt-comments` (6bff4af, validate --deep 0 errors), standardised texts pending; not pushed. Inline.
+- [ ] T11 (S14, S15) `check-standardised.mjs`, stricter move check while writing, `--again-same`; run on the finished database. Inline.
 
 ## Log
 
@@ -50,3 +53,6 @@ Constraints: book text is copyrighted, so excerpts stay out of git and of any pu
 - 2026-12-25: checks after the last commentary changes: web 1053 + 1111 passed, chess-shared scripts 262 passed, tsc clean, eslint 0 errors, build ok.
 - L5 2026-12-25 user (verbatim): "dame la url aquí para abrirla en otro ordenador de la misma red en que pueda ver en una barra de progreso lo que está sucediendo, ver el reporte, poder elegir que agente se pone visual en el visor,..." and "también informa lo que está haciendo cada agente, los agentes o tareas abiertas."
 - 2026-12-25: live viewer in `chess-ebook-webparser-worktrees/standardise/visor` (`start.sh`), outside the repository; read-only, under a secret path.
+- L6 2026-12-25 user (verbatim): "hacer al final un test de que las jugadas que se  comentan o encuentran en las normalizaciones aparezcan también en los comentarios originales, sino coinciden, hay que volver a generar la normalización." and "tambien volver a repetir todas las que coinciden el original del resultado de la normalizacion"
+- 2026-12-25: the model server stopped at 15:13 and 20,027 comments failed; none written was lost, the script now waits and the run was resumed.
+- 2026-12-25: first look at 13,544 texts: no invented square, 23 with another piece or number (the old check did not compare pieces). 5,651 of 13,602 equal to the original. Trial of the second look: 12 of 13 rewritten, 1 kept. `finish.sh` runs both after the first pass.
