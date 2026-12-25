@@ -2,6 +2,22 @@
 
 Every version of ChessReader, newest first: the date of its tag and the commits it brought (from the git history; versions follow `apps/web/src/version.ts`).
 
+## v0.151.0 — 2026-12-25
+
+- fix(recognition): games of a book no longer end early
+- feat(commentary): AI remarks teach instead of quoting the engine
+- feat(voice): live voice from a local OpenAI-compatible server
+- fix(recognition): a remark naming a square no longer loses the game's position
+- fix(studies): show PGN annotation codes as signs instead of $14
+- fix(play): Lichess games follow what happens on Lichess
+- fix(eval): evaluations always speak from White's side
+- fix(reader): books are readable on small screens
+- fix(app): say when the server is not answering
+- fix(recognition): a scanned letter no longer stops a game
+- fix(reader): going to a move no longer shifts the whole page
+- fix(recognition): a word after a move is not a scanned square
+- feat(play): the coach is there before the game starts
+
 ## v0.150.0 — 2026-12-25
 
 - feat(play): number the moves of a plan on the board and in its text
