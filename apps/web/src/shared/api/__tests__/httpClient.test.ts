@@ -38,6 +38,16 @@ describe('httpClient', () => {
     )
   })
 
+  it('says the server is not answering when a web page comes back instead of data', async () => {
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: () => Promise.reject(new SyntaxError("Unexpected token '<'")),
+    })
+
+    await expect(httpClient('/api/books')).rejects.toThrow('The server is not answering')
+  })
+
   it('does not include Authorization header when token is null', async () => {
     globalThis.fetch = vi.fn().mockResolvedValue({
       ok: true,

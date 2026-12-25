@@ -31,7 +31,10 @@ export async function httpClient<T = unknown>(
 
   const response = await fetch(url, { ...init, headers })
 
-  const data = await response.json()
+  // Without the server, the host answers with its own web page (or an empty error).
+  const data = await response.json().catch(() => {
+    throw new ApiError(response.status, 'The server is not answering. Check that it is running, or sign in to one that is.')
+  })
 
   if (!response.ok) {
     throw new ApiError(response.status, data?.error ?? data?.message ?? 'Unknown error')

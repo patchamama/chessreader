@@ -78,7 +78,7 @@ export default function EngineLines({ fen, onPreviewFen }: EngineLinesProps) {
   const notation = useNotation()
 
   if (loading && lines.length === 0) {
-    return <span className="text-[11px] opacity-40 italic">SF10 · ...</span>
+    return <span className="text-[11px] opacity-40 italic">Stockfish…</span>
   }
 
   const best = lines[0]
@@ -89,7 +89,7 @@ export default function EngineLines({ fen, onPreviewFen }: EngineLinesProps) {
 
   return (
     <p className="text-[11px] leading-snug">
-      <span className="font-semibold opacity-70">SF10 · {score}</span>
+      <span className="font-semibold opacity-70">Stockfish {score}</span>
       {segments.map(({ label, pvIndex }) => (
         <span key={pvIndex}>
           {' '}

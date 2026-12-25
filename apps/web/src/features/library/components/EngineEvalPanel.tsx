@@ -49,7 +49,7 @@ export function EngineEvalPanel({ fen, onPlayLine, engine }: EngineEvalPanelProp
       {/* Fixed height of exactly 4 lines (line-height 1.25rem → 5rem); scroll past that. */}
       <div className="mt-0.5 h-20 overflow-y-auto leading-5">
       {lines.length === 0 ? (
-        <span className="italic opacity-50">{loading ? 'analizando…' : ''}</span>
+        <span className="italic opacity-50">{loading ? 'analysing…' : ''}</span>
       ) : (
         lines.map((line) => {
           const score = formatScore(scoreFromWhitePov(line, fen))
