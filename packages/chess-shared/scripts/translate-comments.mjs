@@ -18,12 +18,19 @@
 //               language is only written by --universal.
 // --dry-run     asks the model and writes the review file, never the database.
 //
+// --v3          the rewriting measured on hosted models: engine lines pasted into the
+//               book are cut, what still ties the text to its game is looked for, and
+//               the model is asked once more when something is left.
+// --redo        writes again the comments that already have a universal text, and
+//               removes their translations, which were made from the old one.
+// --reasoning   reasoning effort sent to the model ("none" for models that think).
+//
 // Resumable: a (comment, language) that already has a comment_translations row
 // is skipped. A proposal that loses a move of the original, is empty or more
 // than 3 times longer is not written; it goes to the review file (default
 // <comments.sqlite>.review.jsonl, appended) with its problems, like every
 // other proposal, for a human to check.
-import { appendFileSync } from 'node:fs'
+import { appendFileSync, existsSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { pathToFileURL } from 'node:url'
 import { toFigurines } from './figurines.mjs'
@@ -92,6 +99,62 @@ export function universalPromptV2(c) {
     ].join('\n'),
     user: `Position (FEN): ${c.fen}\nLast move: ${c.move}\nComment:\n${c.text}`,
   }
+}
+
+const SIDES = {
+  es: 'Call the players "las blancas" and "las negras" (never White, Black, "el blanco").',
+  en: 'Call the players White and Black.',
+  de: 'Call the players Weiß and Schwarz.',
+  fr: 'Call the players "les Blancs" and "les Noirs".',
+}
+
+/** A line of engine output pasted into the book ("Stockfish 14 eval: [+0.06] 12 ♕g3 g6 …") up to where the prose starts. */
+const ENGINE_DUMP = /(?:Stockfish|Komodo|Lc0|Leela|Houdini|Fritz)\s*[\d.]*\s*eval:\s*\[[^\]]*\](?:\s*(?:\d+\s*(?:\.{1,3}|…)?|(?:[♔♕♖♗♘♚♛♜♝♞KQRBN]?[a-h]?[1-8]?x?[a-h][1-8](?:=?[♕♖♗♘QRBN])?|O-O(?:-O)?)[+#]?[!?]*(?=\s|$|[…\d])))*\s*/g
+
+/** The comment without the engine lines somebody added to the book. */
+export const withoutEngineDump = (text) => text.replace(ENGINE_DUMP, '').trim()
+
+/** A move number left hanging at the end, whose move is the next one of the book ("… a peón de más. 32…"). */
+export const withoutHangingNumber = (text) => text.replace(/([.!?:;,)”"»\]])\s*\d{1,3}\s*(?:\.{1,3}|…)?\s*$/, '$1').trim()
+
+/**
+ * v3 (measured against v2 on hosted models, see README): the comment must teach
+ * the position by itself, so gossip and history go too, and an opinion keeps
+ * its author. What is left of the game it came from is looked for afterwards
+ * (leftovers) and the model is asked once more, naming it.
+ */
+export function universalPromptV3(c) {
+  return {
+    system: [
+      'You edit chess commentary for a database of positions. A reader reaches the position in another game, by other players, and reads your text next to the board. Rewrite the comment so that everything in it is true and useful for that reader.',
+      `Write in ${langName(c.lang)}, the language of the comment, in natural and correct sentences. ${SIDES[c.lang] ?? SIDES.en} Speak in the present tense of the position.`,
+      'Keep: what the last move does and why, plans, threats, weaknesses, evaluations, mistakes and their refutation, and the lines and alternatives that start from this position or replace the last move ("better was 12 h3").',
+      'Remove: the players of the game and what they felt, thought, wanted or were famous for; tournaments, dates, places, results, clock times; references to the book, volumes, chapters, notes, diagrams or numbered games ("see game 18", "(tomo I, partida 18)"); anecdotes and opening history without an idea about the position; what was played later in that game ("White then played ...", "a mistake that will cost the game 10 moves later"), unless it can be told as a line from this position ("after 13 ♘xe5 ♗xe5 14 ♕h5 White attacks").',
+      'An opinion or a quotation of a player or author who annotates the position stays with its author ("according to Euwe, ..."; "Tarrasch: ..."), whole and in the same sentence.',
+      'Moves are written with figurines (♘f3, ♗xe6, ♕h4+, O-O, e4, dxe5). Copy every move and move number you keep exactly as it is; never add, change or translate one. Do not add facts. If the comment is already fine, return it unchanged.',
+      'If nothing useful about the position remains (a heading, an exercise without its answer, a result, a player who resigns, a mere list of names), answer {"text": "", "skip": true}.',
+      JSON_SKIP,
+    ].join('\n'),
+    user: `Position (FEN): ${c.fen}\nLast move: ${c.move}\nComment:\n${c.text}`,
+  }
+}
+
+const REFERENCE = /(?<![\p{L}])(?:(?:v[eé]ase|ver|see|siehe|voir)\s+(?:la\s+|the\s+|die\s+)?(?:partidas?|games?|diagramas?|diagrams?|p[aá]g|page|note|nota|tomo|volume|next note)|partidas?\s+n[uú]ms?\.?\s*\d+|(?:game|partie)\s+(?:no\.?\s*)?\d+\b|tomo\s+[IVX\d]+|(?:next|previous) note|Stockfish\s*[\d.]*\s*eval)/iu
+
+/** What still ties a rewrite to the game or book it came from; [] when nothing does. */
+export function leftovers(text, { lang, players = [] } = {}) {
+  const problems = []
+  const reference = REFERENCE.exec(text)
+  if (reference) problems.push(`it still refers to the book or its source: "${reference[0]}"`)
+  if (lang === 'es' && /(?<![\p{L}])(?:White|Black)(?![\p{L}])/u.test(text)) problems.push('it says White or Black instead of las blancas or las negras')
+  if (lang === 'de' && /(?<![\p{L}])(?:White|Black)(?![\p{L}])/u.test(text)) problems.push('it says White or Black instead of Weiß or Schwarz')
+  // A player may stay as the author of an opinion: "according to X", "X:", "(X)", "X recommends".
+  const plain = text.replace(/[“"«][^”"»]*[”"»]/g, ' ')
+  const named = [...new Set(players.flatMap((p) => (p ?? '').split(/[ ,.]+/)).filter((w) => w.length > 3 && !/^(?:von|van|der|dela)$/i.test(w)))]
+    .filter((w) => new RegExp(`(?<![\\p{L}])${w.replace(/[^\p{L}'-]/gu, '')}(?![\\p{L}])`, 'u').test(plain))
+    .filter((w) => !new RegExp(`(?:seg[uú]n|opini[oó]n de|according to|laut|nach|selon|d'apr[eè]s|by|por|\\()\\s*(?:\\p{Lu}[\\p{L}.]*\\s+)*${w}|${w}\\s*(?:[:)(]|afirma|dice|recomienda|considera|propone|indica|se[nñ]ala|opina|says|said|recommends|considers|suggests|points|writes|wrote|gives|da\\b)`, 'iu').test(plain))
+  if (named.length) problems.push(`it still names a player of the game: ${named.join(', ')}`)
+  return problems
 }
 
 export function translatePromptV2(c, target) {
@@ -206,7 +269,7 @@ async function completeOllama(prompt, { baseUrl, model, fetchImpl, sleep, retrie
   for (let attempt = 0; ; attempt++) {
     const body = {
       model, stream: false, keep_alive: -1, options: { temperature: 0.2, num_ctx: 4096 },
-      messages: [{ role: 'system', content: prompt.system }, { role: 'user', content: prompt.user }],
+      messages: [{ role: 'system', content: prompt.system }, { role: 'user', content: prompt.user }, ...(prompt.more ?? [])],
     }
     if (!noFormat.has(model)) body.format = 'json'
     if (model.startsWith('gpt-oss')) body.think = 'low'
@@ -227,14 +290,16 @@ export async function preloadOllama(baseUrl, model, fetchImpl = fetch) {
 
 async function complete(prompt, llmConfig) {
   if (llmConfig.ollama) return completeOllama(prompt, llmConfig)
-  const { baseUrl, model, key, fetchImpl, sleep, retries = 3 } = llmConfig
+  const { baseUrl, model, key, fetchImpl, sleep, reasoning, retries = 3 } = llmConfig
   const headers = { 'Content-Type': 'application/json' }
   if (key) headers.Authorization = `Bearer ${key}`
   const body = JSON.stringify({
     model,
     temperature: 0.2,
     response_format: { type: 'json_object' },
-    messages: [{ role: 'system', content: prompt.system }, { role: 'user', content: prompt.user }],
+    // A reasoning model may spend the whole answer thinking and return nothing.
+    ...(reasoning ? { reasoning_effort: reasoning } : {}),
+    messages: [{ role: 'system', content: prompt.system }, { role: 'user', content: prompt.user }, ...(prompt.more ?? [])],
   })
   for (let attempt = 0; ; attempt++) {
     const res = await fetchImpl(`${baseUrl.replace(/\/+$/, '')}/chat/completions`, { method: 'POST', headers, body, signal: AbortSignal.timeout(180_000) })
@@ -265,7 +330,7 @@ export async function translateComments(opts, { fetchImpl = fetch, sleep = (ms) 
   if (!opts.model) throw new Error('a model is needed (--model or LLM_MODEL)')
   const reviewPath = opts.review ?? `${opts.db}.review.jsonl`
   const baseUrl = opts.baseUrl ?? 'http://localhost:11434/v1'
-  const llm = { baseUrl, model: opts.model, key: opts.key, fetchImpl, sleep, ollama: !!opts.ollama }
+  const llm = { baseUrl, model: opts.model, key: opts.key, fetchImpl, sleep, reasoning: opts.reasoning, ollama: !!opts.ollama }
   // v2 may use another model to translate (a translation model is better at it than the one that rewrites).
   const translateLlm = { ...llm, model: opts.translateModel ?? opts.model }
   if (llm.ollama) for (const m of new Set([llm.model, translateLlm.model])) await preloadOllama(baseUrl, m, fetchImpl)
@@ -274,15 +339,25 @@ export async function translateComments(opts, { fetchImpl = fetch, sleep = (ms) 
   db.exec('PRAGMA busy_timeout = 30000')
   const where = opts.sourceKind ? 'WHERE s.kind = ?' : ''
   const hasMoveNumber = db.prepare('PRAGMA table_info(position_comments)').all().some((c) => c.name === 'move_number')
-  const comments = db.prepare(`SELECT c.id, c.text, c.lang, c.position, c.ply, c.san${hasMoveNumber ? ', c.move_number' : ''}
+  const comments = db.prepare(`SELECT c.id, c.text, c.lang, c.position, c.ply, c.san, g.white, g.black${hasMoveNumber ? ', c.move_number' : ''}
     FROM position_comments c JOIN comment_games g ON g.id = c.game_id JOIN comment_sources s ON s.id = g.source_id ${where} ORDER BY c.id`)
     .all(...(opts.sourceKind ? [opts.sourceKind] : []))
   const existing = db.prepare('SELECT text FROM comment_translations WHERE comment_id = ? AND lang = ?')
   const insert = db.prepare('INSERT OR REPLACE INTO comment_translations (comment_id, lang, text) VALUES (?, ?, ?)')
+  const removeOthers = db.prepare('DELETE FROM comment_translations WHERE comment_id = ? AND lang <> ?')
+  // --redo writes every comment again; the review file tells which ones a stopped run already did.
+  const redone = new Set()
+  if (opts.redo && existsSync(reviewPath)) {
+    for (const line of readFileSync(reviewPath, 'utf8').split('\n')) {
+      if (!line.includes('"version":3')) continue
+      const done = JSON.parse(line)
+      if (!done.dryRun && done.action === 'universal') redone.add(done.id)
+    }
+  }
   const summary = { comments: 0, accepted: 0, written: 0, rejected: 0, failed: 0, skipped: 0, dropped: 0 }
   let calls = 0
 
-  const propose = async (c, action, lang, prompt, source, config) => {
+  const propose = async (c, action, lang, prompt, source, config, retry = !!opts.v3 && action === 'universal') => {
     if (calls++ > 0 && opts.delayMs) await sleep(opts.delayMs)
     const line = { id: c.id, lang, action, original: source, proposal: null, problems: [], model: config.model, status: 'failed' }
     try {
@@ -295,8 +370,14 @@ export async function translateComments(opts, { fetchImpl = fetch, sleep = (ms) 
       } else {
         line.proposal = parsed.text
         line.problems = validateRewrite(source, line.proposal, { removal: opts.v2 && action === 'universal' ? opts.removal ?? 'moderate' : 'strict', move: moveLabel(c) })
+        if (opts.v3 && action === 'universal') line.problems.push(...leftovers(line.proposal, { lang: c.lang, players: [c.white, c.black] }))
+        if (line.problems.length && retry) {
+          const more = [{ role: 'assistant', content: answer.content }, { role: 'user', content: `That text cannot be used: ${line.problems.join('; ')}. Write it again without those problems, with the same JSON.` }]
+          return propose(c, action, lang, { ...prompt, more }, source, config, false)
+        }
         line.status = line.problems.length ? 'rejected' : 'accepted'
       }
+      if (opts.v3 && action === 'universal') line.version = 3
     } catch (e) {
       line.problems = [e.message]
     }
@@ -314,7 +395,8 @@ export async function translateComments(opts, { fetchImpl = fetch, sleep = (ms) 
   }
 
   const handle = async (c) => {
-    const own = existing.get(c.id, c.lang)?.text
+    const redo = opts.redo && !redone.has(c.id)
+    const own = redo ? undefined : existing.get(c.id, c.lang)?.text
     if (opts.onlyLang && c.lang !== opts.onlyLang) return
     const todo = opts.phase === 'normalize' ? [] : langs.filter((l) => l !== c.lang && existing.get(c.id, l) === undefined)
     const universalDue = opts.universal && own === undefined && opts.phase !== 'translate'
@@ -323,11 +405,13 @@ export async function translateComments(opts, { fetchImpl = fetch, sleep = (ms) 
     // An empty own-language row marks a comment dropped as not universal: nothing more is done with it.
     if (own === '' || (!todo.length && !universalDue)) { summary.skipped++; return }
     summary.comments++
-    const text = opts.v2 ? toFigurines(c.text, 'en') : c.text
+    const text = opts.v3 ? withoutHangingNumber(withoutEngineDump(toFigurines(c.text, 'en'))) : opts.v2 ? toFigurines(c.text, 'en') : c.text
     const input = { text, lang: c.lang, fen: `${c.position} 0 1`, move: moveLabel(c) }
     let source = opts.universal ? own ?? null : null
     if (universalDue) {
-      const made = await propose(c, 'universal', c.lang, (opts.v2 ? universalPromptV2 : universalPrompt)(input), text, llm)
+      const made = await propose(c, 'universal', c.lang, (opts.v3 ? universalPromptV3 : opts.v2 ? universalPromptV2 : universalPrompt)(input), text, llm)
+      // The translations of the text it replaces are out of date.
+      if (redo && made !== null && !opts.dryRun) removeOthers.run(c.id, c.lang)
       if (made?.dropped) return
       source = made
       // The original still carries names and references: it is never translated in place of the rewrite.
@@ -374,6 +458,9 @@ function parseArgs(argv) {
     else if (a === '--phase') flags.phase = value()
     else if (a === '--only-lang') flags.onlyLang = value()
     else if (a === '--v2') flags.v2 = true
+    else if (a === '--v3') { flags.v2 = true; flags.v3 = true }
+    else if (a === '--redo') flags.redo = true
+    else if (a === '--reasoning') flags.reasoning = value()
     else if (a === '--translate-model') flags.translateModel = value()
     else if (a === '--concurrency') flags.concurrency = Number(value())
     else if (a === '--removal') { flags.removal = value(); if (!['strict', 'moderate'].includes(flags.removal)) throw new Error('--removal is strict or moderate') }

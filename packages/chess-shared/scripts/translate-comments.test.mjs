@@ -310,3 +310,59 @@ describe('quotations keep their author in both prompts, and the translation tran
     expect(system).toMatch(/name\b.*\bas (it is|written)/i)
   })
 })
+
+describe('v3: what still ties a text to its game', () => {
+  it('cuts the engine lines pasted into a book, not the prose after them', async () => {
+    const { withoutEngineDump } = await import('./translate-comments.mjs')
+    expect(withoutEngineDump('Stockfish 14 eval: [+0.06] 12 ♕g3 g6 13 ♕e3 ♕a5 14 e5 dxe5 15 fxe5 ♘d5 16 ♘xd5 ♕xd5 Ahora, tras 12 ♕g3, llega 12…g6.')).toBe('Ahora, tras 12 ♕g3, llega 12…g6.')
+    expect(withoutEngineDump('Stockfish 14.1 eval: [-0.67] 20…♗c5 21 ♕xb6 Buena jugada.')).toBe('Buena jugada.')
+    expect(withoutEngineDump('Una jugada normal: 12 ♕g3.')).toBe('Una jugada normal: 12 ♕g3.')
+  })
+
+  it('cuts a move number left hanging at the end', async () => {
+    const { withoutHangingNumber } = await import('./translate-comments.mjs')
+    expect(withoutHangingNumber('La columna se abre. 15…')).toBe('La columna se abre.')
+    expect(withoutHangingNumber('Ganaba 15 ♕g3')).toBe('Ganaba 15 ♕g3')
+    expect(withoutHangingNumber('Tiene un peón más en la jugada 40.')).toBe('Tiene un peón más en la jugada 40.')
+  })
+
+  it('finds names, references and English sides, and leaves the author of an opinion', async () => {
+    const { leftovers } = await import('./translate-comments.mjs')
+    const of = (text, players = ['Taimanov, Mark', 'Euwe, Max'], lang = 'es') => leftovers(text, { lang, players })
+    expect(of('Taimanov comienza a jugar sin precisión.')[0]).toContain('Taimanov')
+    expect(of('Según Euwe, las blancas están mejor.')).toEqual([])
+    expect(of('Las blancas están mejor (Euwe).')).toEqual([])
+    expect(of('Black ha jugado bien.')[0]).toContain('las negras')
+    expect(of('Black has played well.', [], 'en')).toEqual([])
+    expect(of('Ya se vio (tomo I, partida núm. 18).')[0]).toContain('tomo I')
+    expect(of('The file opens; see the next note.', [], 'en').length).toBe(1)
+    expect(of('Las blancas ganan un peón.')).toEqual([])
+  })
+})
+
+describe('v3: asking again and doing it over', () => {
+  const V3 = { universal: true, v2: true, v3: true, phase: 'normalize', sourceKind: 'lichess', langs: [] }
+  it('asks once more naming what is wrong, and sends the reasoning effort', async () => {
+    const { calls, fetchImpl } = endpoint((b) => JSON.stringify({ text: b.messages.length > 2 ? 'After 12...♘b6 the knight eyes c4 and d5.' : 'After 12...♘b6 the knight eyes c4 and d5; see the next note.' }))
+    const summary = await run({ ...V3, reasoning: 'none' }, fetchImpl)
+    expect(calls).toHaveLength(2)
+    expect(calls[0].body.reasoning_effort).toBe('none')
+    expect(calls[1].body.messages.at(-1).content).toContain('next note')
+    expect(summary).toMatchObject({ accepted: 1, rejected: 0 })
+    expect(review()).toHaveLength(1)
+  })
+
+  it('--redo writes the text again, drops its old translations and does not repeat a comment already redone', async () => {
+    const db = new DatabaseSync(dbPath)
+    db.exec("INSERT INTO comment_translations VALUES (2, 'en', 'old text'), (2, 'es', 'texto viejo'), (1, 'de', 'bleibt')")
+    db.close()
+    const { calls, fetchImpl } = endpoint(() => JSON.stringify({ text: 'After 12...♘b6 the knight eyes c4 and d5.' }))
+    await run(V3, fetchImpl)
+    expect(calls).toHaveLength(0)
+    await run({ ...V3, redo: true }, fetchImpl)
+    expect(calls).toHaveLength(1)
+    expect(rows()).toEqual([{ comment_id: 1, lang: 'de', text: 'bleibt' }, { comment_id: 2, lang: 'en', text: 'After 12...♘b6 the knight eyes c4 and d5.' }])
+    await run({ ...V3, redo: true }, fetchImpl)
+    expect(calls).toHaveLength(1)
+  })
+})
