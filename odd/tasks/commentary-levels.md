@@ -26,14 +26,14 @@ Constraints: book text is copyrighted, so excerpts stay out of git and of any pu
 ## Tasks
 
 - [x] T1 (S1) Stockfish analysis of the Kasparov and Bronstein games; what the authors comment and when. Inline. Evidence: 682 games; momentPicker weights.
-- [ ] T2 (S2) Blind exercise: strip, comment, compare with the author; before and after. Inline.
+- [x] T2 (S2) Blind exercise: strip, comment, compare with the author; before and after. Inline. Evidence: 30/38 and 18/38 remarks agree at least partly with the author (judges gemma4, qwen3.6); 9 remarks before, 107 now.
 - [x] T3 (S3, S4) Commentator: audience levels, long-term facts, hard-to-see moves. Inline. Evidence: adb6d9e and the later fix(commentary) commits.
-- [ ] T4 (S7) RAG: measure it, keep it only if it helps. Inline.
+- [x] T4 (S7) RAG: measure it, keep it only if it helps. Inline. Evidence: measured, not kept: 27 and 16 of 38 against 30 and 18 without it; false claims 16% against 12%.
 - [x] T5 (S5, S10) External resources, checked against the live services. Inline. Evidence: report, section Recursos; services answered 2026-12-25.
 - [x] T6 (S6) Original games against book games; suggested corrections. Inline. Evidence: 48e7db9; 24 sure and 92 to check, none applied.
-- [ ] T7 (S8, S9, S10) Permanent report with questions and answers, `show_inform.sh` / `.bat`. Inline.
+- [x] T7 (S8, S9, S10) Permanent report with questions and answers, `show_inform.sh` / `.bat`. Inline. Evidence: docs/inform, show_inform.sh tested; show_inform.bat written but not run (no Windows here).
 - [ ] T8 (S11) Standardised comments: compare models, redo them in a copy of the database. Inline.
-- [ ] T9 (S12) The same models as commentator, in the blind exercise. Inline.
+- [x] T9 (S12) The same models as commentator, in the blind exercise. Inline. Evidence: glm5.3-flash 31/34 and 20/34, deepseek-v4-flash 30/38 and 18/38, 12% false claims both.
 - [ ] T10 (S13) Resources repository: rebuilt comments on local branch `feat/rebuilt-comments` (6bff4af, validate --deep 0 errors), standardised texts pending; not pushed. Inline.
 
 ## Log
@@ -48,3 +48,5 @@ Constraints: book text is copyrighted, so excerpts stay out of git and of any pu
 - 2026-12-25: blind duel over 58 rewrites, only verdicts equal in both orders: deepseek 22, glm 5 (judge gemma4); deepseek 21, glm 12 (judge minimax-h3). deepseek-v4-flash chosen for the full run.
 - 2026-12-25: the full run started in `chess-ebook-webparser-worktrees/standardise` on a copy (`run.sh` goes on where it stopped). A trial of 24 found a rewrite that changed sides; such rewrites are now refused.
 - 2026-12-25: checks after the last commentary changes: web 1053 + 1111 passed, chess-shared scripts 262 passed, tsc clean, eslint 0 errors, build ok.
+- L5 2026-12-25 user (verbatim): "dame la url aquí para abrirla en otro ordenador de la misma red en que pueda ver en una barra de progreso lo que está sucediendo, ver el reporte, poder elegir que agente se pone visual en el visor,..." and "también informa lo que está haciendo cada agente, los agentes o tareas abiertas."
+- 2026-12-25: live viewer in `chess-ebook-webparser-worktrees/standardise/visor` (`start.sh`), outside the repository; read-only, under a secret path.

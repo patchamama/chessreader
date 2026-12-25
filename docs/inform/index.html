@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<title>Chess Reader: informe</title>
+<meta name="claude:search" content="Informe de Chess Reader: cómo comentan los maestros, comentarios para cada nivel, modelos comparados, partidas originales con sus erratas, base de comentarios, recursos libres, preguntas y respuestas, y la auditoría de la v0.151.0.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya:ital,wght@0,400;0,700;0,800;1,400&family=Alegreya+Sans:wght@400;500;700;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0c2023);--ink:light-dark(#10292c,#e9f1ee);--soft:light-dark(#4b6265,#a9c0bd);--deep:#0f3b40;--tint:light-dark(#e2eeec,#14343a);--line:light-dark(#b9cfcc,#2c545a);--hit:#f5cf3f;--blue:#5b80a8;--pale:#dde4e6;--link:light-dark(#1d4fc4,#9dbcff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Alegreya Sans","Gill Sans",sans-serif;overflow-x:clip}
+.band{padding:clamp(36px,5vw,72px) max(5vw,16px)}.in{max-width:1240px;margin:auto}
+.deep{background:var(--deep);color:#eef6f3;--soft:#b4d0cb;--line:#33666a;--tint:#174b50;--link:#ffe07a}.tint{background:var(--tint)}
+h1,h2,h3{font-family:Alegreya,Georgia,serif;line-height:1.08;margin:0;text-wrap:balance}
+h1{font-size:clamp(34px,4.6vw,52px);font-weight:800}h2{font-size:clamp(28px,3.4vw,40px);font-weight:800;margin-bottom:12px}h3{font-size:24px;font-weight:700}
+p{margin:10px 0;max-width:68ch}small,.s{font-size:15px;color:var(--soft)}
+a{color:var(--link)}img{max-width:100%;display:block}
+button{font:700 16px/1 "Alegreya Sans",sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1.5px solid var(--line);background:none;color:inherit;cursor:pointer}button:hover{border-color:currentColor}
+button[aria-pressed=true]{background:var(--hit);color:#10292c;border-color:var(--hit)}:focus-visible{outline:3px solid var(--hit);outline-offset:2px}
+.hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(24px,4vw,56px);align-items:center}
+.figs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:26px}.figs b{display:block;font:800 clamp(28px,3vw,40px)/1 Alegreya,serif;color:var(--hit)}
+.cmp{position:relative;border-radius:10px;overflow:hidden;background:#fff;aspect-ratio:20/11}.cmp img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.cmp .b{clip-path:inset(0 0 0 var(--x,50%))}
+.cmp::after{content:"";position:absolute;inset:0 auto 0 var(--x,50%);width:3px;background:var(--hit)}
+.cmp span{position:absolute;bottom:8px;background:#10292c;color:#fff;font-size:14px;padding:2px 9px;border-radius:5px;z-index:1}.cmp span:last-of-type{right:8px}.cmp span:first-of-type{left:8px}
+input[type=range]{width:100%;accent-color:var(--hit);height:44px;margin:0;font-size:16px}
+nav{position:sticky;top:0;z-index:9;background:var(--bg);border-bottom:1px solid var(--line);padding:0 max(5vw,16px)}nav div{display:flex;gap:24px;overflow-x:auto;white-space:nowrap}nav a{flex:none;padding:14px 0;text-decoration:none;font-weight:700;color:var(--ink)}
+.fix{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:clamp(18px,3vw,44px);padding:34px 0;border-top:1px solid var(--line)}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:start}.two>div>b:first-child{display:block;margin-bottom:6px}
+q{quotes:none;display:block;font:18px/1.5 Alegreya,serif}.was{color:var(--soft)}
+.now{background:var(--tint);padding:14px 16px;border-radius:8px}
+.phone img{border:7px solid #0a1f22;border-radius:22px;max-width:260px;width:100%}
+.ln{font:18px/1.7 Alegreya,serif}.ok{color:var(--link);font-weight:500}.no{background:#fbe5a4;color:#8a3d00;border-radius:4px;padding:0 4px}
+.bars{display:grid;grid-template-columns:minmax(120px,240px) minmax(0,1fr);gap:7px 14px;align-items:center;margin-top:20px}.bar{position:relative;height:22px}.bar i,.bar u{position:absolute;left:0;height:100%;border-radius:0 4px 4px 0}.bar i{background:var(--line)}.bar u{background:var(--blue)}.bar em{position:absolute;font:14px/22px "Alegreya Sans";padding-left:8px;white-space:nowrap}
+.bd{display:grid;grid-template-columns:repeat(8,1fr);aspect-ratio:1;border-radius:4px;overflow:hidden;position:relative;width:100%}.bd i{background:var(--pale) center/94% no-repeat}.bd i.d{background-color:var(--blue)}.bd i.h{background-color:#e8d36c}.bd svg{position:absolute;inset:0;width:100%;height:100%}
+.mock{border-radius:14px;overflow:hidden;background:#fbfbf8;color:#17262a;border:1px solid var(--line);box-shadow:0 18px 40px #0003;font-family:"Alegreya Sans",sans-serif;--ink:#17262a;--soft:#5d6d70;--line:#d3dcdb;--tint:#e8f0ee;--link:#1d4fc4}
+.mk{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;padding:clamp(36px,5vw,64px) 0;border-top:1px solid var(--line)}.mk header{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 24px;align-items:end}
+.top{display:flex;justify-content:space-between;gap:14px;padding:10px 18px;border-bottom:1px solid var(--line);font-size:15px;color:var(--soft)}.top b{color:var(--ink)}
+.read{font:18px/1.62 Alegreya,serif}.read p{max-width:62ch}.read .on{background:#ffe98f;border-radius:3px;padding:0 3px}
+.m1{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,6fr)}.m1>div{padding:clamp(18px,3vw,40px)}.m1>div:last-child{background:#0f3b40;color:#eaf4f1}
+.m2{background:#12292d;color:#e8ede6;padding:clamp(28px,6vw,80px) 20px}.m2 .read{max-width:620px;margin:auto;font-size:21px}.m2 .bd{max-width:340px;margin:28px auto}.m2 .read p:first-child,.m2 .read p:last-child{opacity:.42}
+.m4{display:flex;gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;padding:20px}.m4 article{flex:0 0 min(300px,82%);scroll-snap-align:start;background:var(--tint);border-radius:12px;padding:16px}.m4 h4{font:700 21px/1.15 Alegreya,serif;margin:12px 0 6px}.m4 p{margin:0;font-size:16px}
+.m5{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,5fr) minmax(0,3fr);gap:clamp(16px,2.5vw,34px);padding:clamp(18px,3vw,40px)}.m5 h4{font:800 clamp(34px,5vw,60px)/.95 Alegreya,serif;margin:0 0 14px}.m5 aside{font-size:15px;line-height:1.45;color:var(--soft)}.m5 aside p{margin:0 0 18px;border-top:2px solid var(--blue);padding-top:8px}
+.m6{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);background:#0f3b40;color:#eaf4f1}.m6>div{padding:clamp(18px,3vw,38px)}.m6 .read{font-size:22px}.m6 .read p{color:#8fb3ae}.m6 .read .say{color:#fff}
+.play{display:flex;align-items:center;gap:14px;margin-top:20px}.play i{flex:1;height:6px;border-radius:3px;background:linear-gradient(90deg,#f5cf3f 38%,#33666a 38%)}.play b{width:44px;height:44px;border-radius:50%;background:#f5cf3f;color:#10292c;display:grid;place-content:center}
+.ch svg{width:100%;height:210px;display:block}.ch{padding:10px 18px 18px}
+.prop{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,5fr) auto;gap:14px 36px;padding:24px 0;border-top:1px solid var(--line);align-items:start}.prop p{margin:6px 0 0}
+.pick{display:flex;gap:8px;flex-wrap:wrap}.see{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:14px;font-size:16px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}.chips span{border:1px solid var(--line);border-radius:7px;padding:5px 11px}.chips .y{background:var(--hit);border-color:var(--hit);color:#10292c;font-weight:700}
+ul{padding-left:20px;margin:10px 0;max-width:68ch}li{margin:5px 0}textarea{width:100%;font:16px/1.5 "Alegreya Sans";padding:12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+@media(max-width:860px){.hero,.fix,.prop,.m1,.m5,.m6,.mk header{grid-template-columns:minmax(0,1fr)}.bars{grid-template-columns:minmax(0,1fr);gap:2px}.bar{margin-bottom:8px}}
+@media(max-width:520px){.two{grid-template-columns:minmax(0,1fr)}.phone{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.lv{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}.say{font:20px/1.55 Alegreya,serif;min-height:9.5em;margin:0}
+.deep button[aria-pressed=true]{color:#10292c}
+.tb{overflow-x:auto;margin-top:18px}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}caption{text-align:left;color:var(--soft);padding-bottom:8px}th,td{text-align:left;padding:9px 14px 9px 0;border-bottom:1px solid var(--line);vertical-align:top}td.n,th.n{text-align:right}tr.win td{font-weight:700}
+.qa details{border-top:1px solid var(--line);padding:6px 0}.qa summary{font:700 22px/1.3 Alegreya,serif;padding:12px 0;cursor:pointer}.qa p{margin:0 0 14px}
+.duo{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:22px;padding:22px 0;border-top:1px solid var(--line)}.duo b{display:block;margin-bottom:6px}
+code{font:15px/1.4 ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
+</style></head><body>
+<header class="band deep"><div class="in hero"><div>
+<h1>El comentador mira más lejos y escribe para cada nivel</h1>
+<p>Aprendió dónde se detienen Kasparov y Bronstein en 682 partidas, comenta debilidades y trampas que tardan en verse, y comprueba en el tablero lo que afirma. De paso revisé la base de comentarios y comparé los libros con 193.291 partidas originales.</p>
+<div class="lv" role="group" aria-label="Nivel del lector" id="lv"></div>
+<p class="say" id="say" aria-live="polite"></p>
+<small>Euwe – Alekhine, 27...Axa4, comentada a ciegas. Kasparov critica lo mismo: la prisa por recuperar el peón en lugar de activar las piezas.</small></div>
+<div id="hb"></div></div></header>
+<nav aria-label="Secciones"><div><a href="#comentador">Comentador</a><a href="#modelos">Modelos</a><a href="#base">Base de comentarios</a><a href="#originales">Partidas originales</a><a href="#recursos">Recursos</a><a href="#preguntas">Preguntas</a><a href="#auditoria">Auditoría v0.151.0</a><a href="#decidir">Para decidir</a></div></nav>
+
+<section class="band" id="comentador"><div class="in"><h2>Qué hacen los maestros cuando comentan</h2>
+<p>Comentan una jugada de cada cuatro, y la mayoría no son errores. Clasifiqué sus comentarios por lo que cuentan; uno solo puede contar varias cosas.</p><div class="bars" id="mas"></div>
+<div class="two" style="margin-top:36px"><div><h3>Lo que cambió en el comentador</h3><ul>
+<li>Elige los momentos como ellos: con partidas que no había visto, acierta el 64% y encuentra el 59% de las jugadas que comentan. Antes encontraba el 7%.</li>
+<li>Mira lo que pasa después en la partida: peones aislados que caerán, casillas sin defensa, columnas que se abren.</li>
+<li>Avisa de la jugada natural que pierde, y lo dice una sola vez.</li>
+<li>Escribe para principiante, club, maestro FIDE, maestro internacional o gran maestro. Por defecto, club (menos de 2000).</li>
+<li>En la apertura cita lo que se juega en la práctica magistral, si la base de Lichess responde.</li></ul></div>
+<div><h3>Lo que todavía falla</h3><ul>
+<li>Algunas frases suenan bien y dicen poco, sobre todo cuando la posición es tranquila.</li>
+<li>El motor y el tablero comprueban ataques, clavadas, defensas, columnas, piezas y cifras. Un plan equivocado puede pasar.</li>
+<li>Los niveles cambian el detalle y las variantes más que el tono.</li>
+<li>Comentar una partida cuesta unas 25 respuestas del modelo: de uno a varios minutos, según la carga del servidor.</li></ul></div></div>
+<div id="ciego"></div></div></section>
+
+<section class="band tint" id="modelos"><div class="in"><h2>Qué modelo conviene</h2>
+<div id="veredicto"></div>
+<div class="tb"><table id="mcom"></table></div><div class="tb" style="margin-top:36px"><table id="mstd"></table></div>
+<small id="mnota"></small><div id="estandar"></div></div></section>
+
+<section class="band" id="base"><div class="in"><h2>La base de comentarios, reconstruida</h2>
+<p>El repositorio privado <code>chessreader-resources</code> guarda los comentarios tal como salieron de los libros. Los textos estandarizados de noviembre nunca se publicaron ahí. Rehíce la base con el lector actual, en una copia: lo publicado sigue intacto hasta que lo apruebes.</p>
+<div class="tb"><table id="tbase"></table></div></div></section>
+
+<section class="band tint" id="originales"><div class="in"><h2>Los libros frente a las partidas originales</h2>
+<p>Busqué cada partida por sus jugadas, no por el título. «Termina antes» suele ser que el libro abrevia; «el lector la corta» es un fallo nuestro.</p>
+<div class="tb"><table id="tlib"></table></div>
+<h3 style="margin-top:36px">Erratas propuestas</h3><p>Seguras: la jugada impresa es ilegal, o deja sin sentido las siguientes del propio libro. Por revisar: ambas jugadas son legales y el error puede estar en la colección, no en el libro. Ninguna está aplicada.</p>
+<div class="lv" role="group" aria-label="Filtro" id="ff"></div><div class="tb"><table id="tfix"></table></div>
+<h3 style="margin-top:36px">Títulos que no corresponden</h3><ul><li>«Strautmanis – Tal» lleva las jugadas de Andersson – Nogueiras, 1989.</li><li>«Sämisch – Nimzovich» es Johner – Nimzowitsch, 1926.</li><li>«Rubinstein – Durás» es Rubinstein – Lasker, 1925.</li></ul></div></section>
+
+<section class="band" id="recursos"><div class="in"><h2>Recursos libres que sirven</h2><div class="tb"><table id="trec"></table></div></div></section>
+
+<section class="band tint" id="preguntas"><div class="in qa"><h2>Preguntas y respuestas</h2><div id="qa"></div></div></section>
+
+<section class="band" id="auditoria"><div class="in"><h2>Auditoría de la v0.151.0</h2><p>Lo que sigue es el informe anterior: 17 libros de principio a fin, 427 partidas comentadas de Lichess y el lector en ordenador y teléfono.</p><div style="max-width:820px"><div class="cmp" id="cmp"><img src="img/grau-antes.jpg" alt="Antes: las jugadas 56 a 62 aparecen en ámbar, sin tablero"><img class="b" src="img/grau-ahora.jpg" alt="Ahora: las mismas jugadas en azul y el tablero en la jugada 62"><span>Antes</span><span>Ahora</span></div>
+<input type="range" id="sl" min="0" max="100" value="50" aria-label="Comparar antes y ahora"><small>Grau, Tratado general IV. El libro imprime «25. Reí» en lugar de Re1, y esa letra dejaba 38 jugadas sin tablero.</small></div></div></section>
+
+
+<section class="band" id="corregido"><div class="in"><h2>Lo corregido, antes y después</h2>
+<article class="fix"><div><h3>La partida terminaba antes que el libro</h3><p>Un «1.e4» citado en un comentario abría otra partida, las listas de análisis se tomaban como la partida real y un número mal impreso descartaba el resto. El cierre ahora va después de las últimas palabras del autor.</p></div>
+<div class="two"><div><b>Antes</b><div class="ln">23.Txd5 <span class="s">fin de la partida</span><br>Tras 1.e4 las blancas buscaban esto.<br><span class="no">24.Dg4</span> <span class="no">Rh8</span> <span class="no">25.Td7</span></div></div><div class="now"><b>Ahora</b><div class="ln"><span class="ok">23.Txd5</span><br>Tras 1.e4 las blancas buscaban esto.<br><span class="ok">24.Dg4 Rh8 25.Td7</span><br>Y las negras abandonaron. <span class="s">fin</span></div></div><small>Ejemplo reducido del fallo.</small></div></article>
+<article class="fix"><div><h3>Los comentarios enseñan en lugar de recitar al motor</h3><p>Los modelos que razonan se quedaban sin espacio y no respondían. Los que respondían hablaban de material y décimas. Ahora reciben hechos comprobados con Stockfish, explican la idea, el motivo y una regla, y se rechaza lo que contradice el tablero.</p><audio controls src="audio/comentario.mp3" style="width:100%"></audio><small>El mismo comentario con la voz local Kokoro, adaptado para oírse.</small></div>
+<div class="two"><div class="was"><b>Antes, 7...Cf3#</b><q>7...Cf3# es jaque mate inmediato: el caballo da mate en una y la partida termina sin que el material cambie.</q></div><div class="now"><b>Ahora, 7...Cf3#</b><q>El caballo salta a f3 y da jaque al rey de e1. No hay escapatoria porque las propias piezas blancas ocupan d1, d2, e2, f1 y f2, y nadie puede capturar al caballo. Cuando el rey rival está asfixiado por sus propias piezas, busca un jaque de caballo que no se pueda capturar ni bloquear.</q></div>
+<div class="was"><b>Antes, 5.Cxf7</b><q>Sin comentario: la respuesta se cortaba.</q></div><div class="now"><b>Ahora, 5.Cxf7</b><q>Parece un golpe de doble ataque: ataca a la vez la dama de g5 y la torre de h8. Pero es un error: las blancas pasaron por alto 5...Dxg2; tras 6.Tf1 Dxe4+ 7.Ae2 Cf3# es mate. Regla: antes de lanzar una pieza a por dos objetivos, comprueba que el rey no quede expuesto a una captura con jaque.</q></div></div></article>
+<article class="fix"><div><h3>Qué modelo comenta mejor</h3><p>Ocho momentos clave en español, mismas posiciones. Mi elección es deepseek: el más claro y el más rápido. qwen4 da más detalle con algún desliz de idioma; gemma4 es breve y genérico.</p></div><div><div class="bars" id="mod"></div><small>Comentarios válidos de 8, antes → ahora, y tiempo medio por comentario.</small></div></article>
+<article class="fix"><div><h3>El libro no cabía en el teléfono</h3><p>El tablero ocupaba todo el ancho y al texto le quedaban unos píxeles. Ahora el tablero va arriba, el texto debajo, las herramientas detrás de un botón y el menú se desliza.</p></div><div class="two phone"><div><b>Antes</b><img src="img/tel-antes.jpg" alt="Teléfono antes: índice y tablero superpuestos, sin texto"></div><div><b>Ahora</b><img src="img/tel-ahora.jpg" alt="Teléfono ahora: tablero arriba y texto legible abajo"></div></div></article>
+<article class="fix"><div><h3>La evaluación se invertía con las negras al turno</h3><p>Tras 1.e4 la barra daba ventaja negra. Ahora siempre habla desde las blancas en el libro, el análisis y las líneas del motor. Además, pulsar la tercera jugada de una línea reproduce las tres; antes no hacía nada.</p></div><div class="two"><div><b>Antes, tras 1.e4</b><div class="ln was">−0.3, ventaja negra</div></div><div class="now"><b>Ahora, tras 1.e4</b><div class="ln">+0.3, leve ventaja blanca</div></div></div></article>
+<article class="fix"><div><h3>El entrenador tiene voz, y ya no regala la respuesta</h3><p>Play puede usar las voces de tu servidor local. La pregunta se oye primero; antes la voz decía directamente la jugada. Lo comprobé en el navegador: pregunta, jugadas de ambos y aviso de error grave.</p></div><div class="now"><b>Lo que se oyó en la prueba</b><q>¿Qué pieza moverías aquí?</q><q>Cuidado, tu jugada le deja al rival esto: ataque doble, el peón ataca a la vez el alfil de c4 y el peón de e4.</q></div></article>
+<article class="fix"><div><h3>El entrenador no se veía hasta empezar</h3><p>Sólo aparecía con la partida en marcha y la opción «Ideas» activada, así que Play parecía no haber cambiado. Ahora te recibe, deja elegir las ayudas y empieza la partida.</p></div><div class="two"><div><b>Antes</b><img src="img/play-antes.jpg" alt="Play antes: sólo opciones, sin entrenador"></div><div><b>Ahora</b><img src="img/play-ahora.jpg" alt="Play ahora: el entrenador se presenta con un botón para jugar"></div></div></article>
+<article class="fix"><div><h3>Estudios comentados de Lichess</h3><p>Comparé 13 estudios con su PGN: 31.900 posiciones. Las que se perdían pasaron de 199 a 3, y las 427 líneas principales legibles coinciden. Jugar en Lichess también se reconecta bien, respeta los relojes y las jugadas rechazadas.</p></div><img src="img/lichess.jpg" alt="Un estudio de Lichess abierto como libro, con variantes y comentarios enlazados"></article>
+<article class="fix"><div><h3>Detalles que confundían</h3></div><ul><li>Sin servidor aparecía «Unexpected token '&lt;'»; ahora dice que el servidor no responde.</li><li>Ir a una jugada movía toda la página 17 píxeles; ahora sólo se mueve el texto.</li><li>Los símbolos de los estudios salían como «$14»; ahora son ⩲, ?! y los demás.</li><li>El motor aparecía con un nombre equivocado.</li></ul></article>
+</div></section>
+
+<section class="band tint" id="libros"><div class="in"><h2>¿Se equivoca el libro o el lector?</h2><p>Partidas seguidas de seis o más jugadas que el lector no supo colocar: de 548 a 326. La franja clara es lo que había; la azul, lo que queda. Quedan 98.405 menciones sin tablero: muchas son ideas sueltas («amenaza Cf3») que no forman parte de ninguna partida.</p><div class="bars" id="bk"></div>
+<div class="two" style="margin-top:36px"><div><h3>Errores del libro</h3><ul><li><b>Saidy</b> imprime decenas de capturas con otra pieza, como ♘xd4 donde corresponde cxd4.</li><li><b>Grau</b> trae letras mal escaneadas (Reí, CxdS) y números repetidos. Esas letras ya se corrigen solas; aún quedan cortes por otras causas.</li><li><b>Kasparov</b> y otros pegan jugadas: «dxe516.Bxc6».</li><li><b>Gude 1961–2000</b> viene de un PDF con columnas y tablas mezcladas.</li><li><b>Fischer</b> son 638 páginas en imagen, sin texto: no se puede leer sin reconocimiento óptico.</li></ul></div><div><h3>Límites del lector que siguen</h3><ul><li>Una variante escrita en prosa, como «Era necesario jugar 12.exd4», a veces continúa como si fuera la partida.</li><li>Una primera jugada mencionada sólo con palabras no abre la partida.</li><li>«Nf8(g7)», dos casillas para una jugada, no se entiende.</li><li>El capítulo más pesado de Kasparov V tarda unos 6 segundos.</li></ul></div></div></div></section>
+
+<section class="band" id="lectura"><div class="in"><h2>Seis formas modernas de leer un libro de ajedrez</h2><p>Son maquetas con la partida de la Ópera (Morphy, París, 1858) y texto de ejemplo. Pueden convivir como modos del lector: marca las que quieras.</p>
+<div id="mocks"></div></div></section>
+
+<section class="band tint" id="decidir"><div class="in"><h2>Para decidir juntos</h2><p>Nada de esto está hecho. Marca cada propuesta y copia el resumen para enviármelo.</p><div id="props"></div>
+<h3 style="margin-top:30px">Tus decisiones</h3><textarea id="out" rows="7" readonly aria-label="Resumen de tus decisiones"></textarea><p><button id="copy">Copiar mis decisiones</button> <span id="msg" role="status"></span></p></div></section>
+
+<section class="band deep" id="pruebas"><div class="in"><h2>Qué no probé</h2><ul><li>Una partida real en Lichess: los movimientos, relojes y reconexiones se probaron con una conexión simulada.</li><li>Comentarios en inglés y alemán con los modelos nuevos: la comparación fue en español.</li><li>La voz en alemán: el servidor local no tiene ninguna, así que se usa la del navegador.</li><li>El libro escaneado de Fischer, que no contiene texto.</li><li>21 capítulos de Lichess con posiciones sin rey, que no se pudieron comparar.</li></ul></div></section>
+<script src="pieces.js"></script><script src="data.js"></script><script src="private.js" onerror="0"></script><script>
+{const $=i=>document.getElementById(i);
+const st=document.createElement('style');st.textContent=Object.entries(PIECES).map(([k,v])=>`.${k}{background-image:url("data:image/svg+xml,${encodeURIComponent(v)}")!important}`).join('');document.head.append(st);
+$('sl').oninput=e=>$('cmp').style.setProperty('--x',e.target.value+'%');
+const sq=s=>['abcdefgh'.indexOf(s[0]),8-s[1]];
+const bd=(fen,hl=[],ar=[])=>{let o='',r=0,c=0;for(const x of fen.split(' ')[0]){if(x==='/'){r++;c=0;continue}const n=+x||1;for(let i=0;i<n;i++,c++){const p=+x?'':(x===x.toUpperCase()?'w':'b')+x.toUpperCase();const s='abcdefgh'[c]+(8-r);o+=`<i class="${(r+c)%2?'d ':''}${hl.includes(s)?'h ':''}${p}"></i>`}}
+const a=ar.map(([f,t],n)=>{const[x,y]=sq(f),[u,v]=sq(t);const l=Math.hypot(u-x,v-y),dx=(u-x)/l,dy=(v-y)/l,ex=u+.5-dx*.35,ey=v+.5-dy*.35;return`<g fill="#d8342a" stroke="none"><path d="M${x+.5} ${y+.5}L${ex-dx*.2} ${ey-dy*.2}" stroke="#d8342a" stroke-width=".16"/><path d="M${ex+dx*.12} ${ey+dy*.12}L${ex-dx*.3-dy*.24} ${ey-dy*.3+dx*.24}L${ex-dx*.3+dy*.24} ${ey-dy*.3-dx*.24}Z"/></g>`}).join('');
+return`<div class="bd" role="img" aria-label="Tablero de la partida">${o}${a?`<svg viewBox="0 0 8 8">${a}</svg>`:''}</div>`};
+const F={b5:'rn2kb1r/p3qppp/2p2n2/1p2p1B1/2B1P3/1QN5/PPP2PPP/R3K2R',xb5:'rn2kb1r/p3qppp/2p2n2/1N2p1B1/2B1P3/1Q6/PPP2PPP/R3K2R',xd7:'3rkb1r/p2Rqppp/5n2/1B2p1B1/4P3/1Q6/PPP2PPP/2K4R',q:'1Q2kb1r/p2n1ppp/4q3/4p1B1/4P3/8/PPP2PPP/2KR4',m:'1n1Rkb1r/p4ppp/4q3/4p1B1/4P3/8/PPP2PPP/2K5'};
+const top_=(r)=>`<div class="top"><b>La partida de la Ópera</b><span>${r}</span></div>`;
+const M=[['Página viva','El tablero acompaña la lectura: al pasar por una jugada, la posición cambia sola. Usa todo el ancho que hoy queda vacío.',
+`${top_('Capítulo 1')}<div class="m1"><div class="read"><p>Las negras han gastado varios turnos con la dama y un alfil que ya no está, y su rey sigue en el centro.</p><p><span class="on">10.Cxb5</span> cxb5 11.Axb5+ Cbd7</p><p>Morphy entrega el caballo por dos peones. No cuenta el material: cuenta las piezas que juegan. Las blancas tienen cuatro en acción; las negras, casi ninguna.</p><p>12.0-0-0 Td8 13.Txd7</p></div><div>${bd(F.xb5,['c3','b5'])}<p style="margin-bottom:0">10.Cxb5, ventaja blanca</p></div></div>`],
+['Foco','Sólo el párrafo que lees, con el diagrama en su lugar. Los controles aparecen al mover el ratón o tocar.',
+`<div class="m2"><div class="read"><p>Las dos torres blancas llegan antes que la defensa.</p>${bd(F.xd7,['d1','d7'],[['d7','d8']])}<p>La torre captura en d7 y ofrece otra pieza. ¿Por qué? Porque el caballo clavado era lo único que sostenía al rey.</p><p>Queda una sola defensa por eliminar.</p></div></div>`],
+['Mapa de la partida','La partida entera como un perfil de terreno. Toca una subida para ir al comentario que la explica.',
+`${top_('17 jugadas, 3 momentos')}<div class="ch"><svg id="map" role="img" aria-label="Ventaja de las blancas jugada a jugada"></svg></div>`],
+['Momentos','El capítulo contado en tarjetas que se deslizan: primero la pregunta, después la idea. Ideal en el teléfono.',
+`<div class="m4" tabindex="0" aria-label="Tarjetas de momentos">${[[F.b5,['b7','b5'],[],'¿Cómo castigas 9...b5?','El rey negro no ha enrocado. Busca abrir líneas.'],[F.xb5,['c3','b5'],[['c4','b5']],'Pieza por líneas abiertas','El alfil entrará en b5 con jaque.'],[F.xd7,['d1','d7'],[],'Eliminar al defensor','El caballo clavado cae y todo se desploma.'],[F.q,['b3','b8'],[['d1','d8']],'La dama como cebo','El caballo debe capturar y deja libre la columna d.'],[F.m,['d1','d8'],[],'Mate','Alfil y torre bastan.']].map(([f,h,a,t,p])=>`<article>${bd(f,h,a)}<h4>${t}</h4><p>${p}</p></article>`).join('')}</div>`],
+['Revista','Doble página con apertura grande y las variantes al margen, para que el relato principal no se interrumpa.',
+`<div class="m5"><div><h4>Una noche en la ópera</h4><div class="read"><p>París, 1858. En un palco, Morphy juega contra dos aficionados que consultan entre sí.</p></div></div><div class="read">${bd(F.q,['b3','b8'])}<p>16.Db8+ Cxb8 17.Td8#. La última jugada sólo necesita dos piezas.</p></div><aside><p>16.Db8+ es forzado: el caballo es la única pieza que puede capturar.</p><p>Si el caballo no estuviera en d7, la torre ya daría mate.</p></aside></div>`],
+['Clase narrada','La voz lee el libro, resalta la frase y mueve las piezas al ritmo del relato. Aprovecha la voz local que ya funciona.',
+`<div class="m6"><div>${bd(F.q,['b3','b8'],[['d1','d8']])}</div><div class="read"><p>El caballo de d7 tapa la columna.</p><p class="say">Por eso la dama se entrega en b8: el caballo está obligado a capturar.</p><p>Y entonces la torre entra en d8.</p><div class="play"><b aria-hidden="true">❚❚</b><i></i><span>1:12</span></div></div></div>`]];
+const PICK=['Hacerlo','Después','No'];let dec={};try{dec=JSON.parse(localStorage.getItem('decisiones')||'{}')}catch{}
+const pick=t=>`<div class="pick" role="group" aria-label="${t}">${PICK.map(p=>`<button data-t="${t}" data-p="${p}" aria-pressed="${dec[t]===p}">${p}</button>`).join('')}</div>`;
+$('mocks').innerHTML=M.map(([t,d,h])=>`<article class="mk"><header><div><h3>${t}</h3><p style="margin-bottom:0">${d}</p></div>${pick(t)}</header><div class="mock">${h}</div></article>`).join('');
+const P=[['Tutor en partidas de Lichess contra personas','Las reglas de Lichess prohíben cualquier ayuda durante la partida, también en amistosas, y pueden cerrar la cuenta. Recomiendo ayudas en vivo sólo contra la máquina y revisión completa al terminar. Hoy sigue como pediste.','Contra una persona:<br><b>El entrenador repasa contigo al terminar</b>'],
+['Barra del lector con nombres y grupos','Hoy son unos 15 iconos sin nombre en dos filas.','<div class="chips"><span>Contenido</span><span>Texto</span><span class="y">Comentarios</span><span>Tablero</span><span>Estudiar</span></div>'],
+['Abrir tu EPUB sin servidor','El lector ya sabe leerlo en el navegador; falta ofrecerlo cuando el servidor no responde.','El servidor no responde.<br><b>Abrir este libro sólo en este dispositivo</b>'],
+['Erratas con arreglo de un toque','Para libros como el de Saidy: mostrar la jugada legal más parecida y recordarla.','El libro dice <span class="no">♘xd4</span><br>Lo legal es <span class="ok">cxd4</span> <b>Aplicar</b>'],
+['Variantes escritas en prosa','«Era necesario jugar…» y frases parecidas abrirían una variante, nunca la partida.','<span class="ok">12.Axf6</span><br>Era necesario jugar <i>12.exd4</i> <span class="s">variante</span>'],
+['Tablas y columnas de PDF','Reconocer clasificaciones de torneo y dejarlas fuera de las partidas, para los Gude.','<span class="s">5. B. Andersen 4 puntos</span><br><b>Clasificación, no jugadas</b>'],
+['Libros escaneados','Reconocer el texto de las imágenes una vez, en tu equipo, y corregirlo con las reglas del ajedrez. Es el trabajo más grande.','Página 1 de 638<br><b>Convertir a texto</b>'],
+['deepseek como comentarista habitual','Con la comprobación de Stockfish activa y qwen4 como respaldo.','Modelo: <b>deepseek-v4-flash</b><br>Respaldo: qwen4-35b'],
+['Configuración de Play en un panel aparte','Hoy empuja las notas del tutor hacia abajo.','<div class="chips"><span class="y">Entrenador</span><span>Notas</span><span>Ajustes</span></div>'],
+['Un solo idioma en toda la aplicación','El lector y varios botones siguen en inglés aunque elijas español.','Open in the study<br><b>Abrir en el estudio</b>'],
+['Dividir el código del lector','BookReader.tsx pasa de 1.600 líneas. No falla, pero cada cambio cuesta más; por eso en esta ronda sólo refactoricé lo que tocaban los arreglos. Lo haría por partes, sin cambios visibles.','Barra, texto, tablero y avisos<br><b>cuatro piezas separadas</b>']];
+$('props').innerHTML=P.map(([t,d,s])=>`<article class="prop"><div><h3>${t}</h3><p>${d}</p></div><div class="see"><small>Cómo se vería</small><div>${s}</div></div>${pick(t)}</article>`).join('');
+const sum=()=>{$('out').value=[...M,...P].map(([t])=>dec[t]&&`${t}: ${dec[t]}`).filter(Boolean).join('\n')||'Todavía no marcaste ninguna propuesta.'};sum();
+document.addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;const{t,p}=b.dataset;dec[t]===p?delete dec[t]:dec[t]=p;try{localStorage.setItem('decisiones',JSON.stringify(dec))}catch{}for(const x of b.parentNode.children)x.setAttribute('aria-pressed',dec[t]===x.dataset.p);sum()});
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('out').value);$('msg').textContent='Copiado'}catch{$('out').select();$('msg').textContent='Texto seleccionado: cópialo con el teclado'}};
+const bars=(id,a,max)=>$(id).innerHTML=a.map(([n,x,y,l])=>`<span>${n}</span><div class="bar"><i style="width:${x/max*70}%"></i><u style="width:${y/max*70}%"></u><em style="left:${Math.max(x,y)/max*70}%">${l}</em></div>`).join('');
+bars('mod',[['deepseek-v4-flash',5,8,'5 → 8, 36 s'],['qwen4-35b',0,8,'0 → 8, 53 s'],['gemma4',0,8,'0 → 8, 54 s']],8);
+const B=[["Gude, 1961–2000", 255, 182], ["Nimzowitsch, Mi sistema", 35, 32], ["Grau II", 33, 26], ["Grau III", 33, 13], ["Nimzowitsch, My System", 32, 23], ["Grau IV", 32, 10], ["Kasparov I", 22, 8], ["Kasparov IV", 22, 5], ["Kasparov II", 15, 7], ["Kasparov V", 14, 2], ["Bronstein, Zúrich 1953", 13, 0], ["Gude, volumen 1", 10, 3], ["Kasparov III", 10, 4], ["Saidy", 7, 1], ["Lococo, Trampas", 6, 5], ["Gulko", 5, 3], ["Tal, Al ataque", 4, 2]];bars('bk',B.map(([n,a,b])=>[n,a,b,`${a} → ${b}`]),Math.max(...B.map(x=>x[1])));
+const E=[29,38,36,65,65,102,102,162,152,152,128,232,205,225,211,213,213,350,350,530,530,532,530,547,545,663,663,876,873,1000,1000,1000,1000];
+const map=$('map');const draw=()=>{const w=map.clientWidth,h=210,x=i=>8+i*(w-16)/(E.length-1),y=v=>h-34-v/1000*140;map.setAttribute('viewBox',`0 0 ${w} ${h}`);const pts=E.map((v,i)=>`${x(i)},${y(v)}`).join('L');
+map.innerHTML=`<path d="M${x(0)},${h-30}L${pts}L${x(32)},${h-30}Z" fill="#5b80a8"/><path d="M${pts}" fill="none" stroke="#0f3b40" stroke-width="2.5"/>`+[[17,'9...b5'],[25,'13...Txd7'],[30,'16.Db8+']].map(([i,t])=>`<circle cx="${x(i)}" cy="${y(E[i])}" r="7" fill="#f5cf3f" stroke="#0f3b40" stroke-width="2"/><text x="${x(i)-10}" y="${y(E[i])-10}" text-anchor="end" font-size="15" font-weight="700" fill="#17262a">${t}</text>`).join('')+`<text x="8" y="${h-8}" font-size="14" fill="#5d6d70">Jugada 1</text><text x="${w-8}" y="${h-8}" font-size="14" text-anchor="end" fill="#5d6d70">17, mate</text>`};
+const ro=new ResizeObserver(draw);ro.observe(map);
+/* ── the new sections ── */
+const D=window.INFORM,esc=s=>String(s??'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+$('hb').innerHTML=bd('6k1/p5pp/3r4/2p3p1/b1P1B3/6P1/4PP1P/5RK1',['a4'],[['e4','d5'],['d5','g8']]);
+let lv=0;const say=()=>{$('lv').innerHTML=D.levels.map(([n],i)=>`<button data-lv="${i}" aria-pressed="${i===lv}">${n}</button>`).join('');$('say').textContent=D.levels[lv][1]};say();
+$('lv').onclick=e=>{const b=e.target.closest('[data-lv]');if(b){lv=+b.dataset.lv;say();$('lv').children[lv].focus()}};
+$('mas').innerHTML=D.masters.map(([n,v])=>`<span>${n}</span><div class="bar"><u style="width:${v/43*70}%"></u><em style="left:${v/43*70}%">${v}%</em></div>`).join('');
+const tab=(id,cap,head,rows,num=[],top=-1)=>{$(id).innerHTML=`<caption>${cap}</caption><thead><tr>${head.map((h,i)=>`<th scope="col"${num.includes(i)?' class="n"':''}>${h}</th>`).join('')}</tr></thead><tbody>${rows.map((r,j)=>`<tr${j===top?' class="win"':''}>${r.map((c,i)=>`<td${num.includes(i)?' class="n"':''}>${c}</td>`).join('')}</tr>`).join('')}</tbody>`};
+$('veredicto').innerHTML=D.verdict;$('mnota').textContent=D.modelNote;
+tab('mcom',...D.commentators);tab('mstd',...D.standard);tab('tbase',...D.base);tab('trec',...D.resources);
+tab('tlib','Partidas de cada libro comparadas con su original',['Libro','Iguales','Con diferencias','Termina antes','El lector la corta','No está o es otra'],D.books,[1,2,3,4,5]);
+let sure=true;const fx=()=>{const r=D.fixes.filter(f=>f.s===sure);$('ff').innerHTML=[[true,'Seguras'],[false,'Por revisar']].map(([v,n])=>`<button data-ff="${v}" aria-pressed="${v===sure}">${n} (${D.fixes.filter(f=>f.s===v).length})</button>`).join('');
+tab('tfix',sure?'Jugada impresa y jugada de la partida original':'La marca «en dos libros» indica que ambos imprimen lo mismo: ahí sospecho de la colección',['Libro y capítulo','Partida','Jugada','Impreso','Original'],r.map(f=>[esc(f.b)+', cap. '+f.c,esc(f.n)+' '+f.y+(f.t?' <b>en dos libros</b>':''),f.m,esc(f.p),f.k]))};fx();
+$('ff').onclick=e=>{const b=e.target.closest('[data-ff]');if(b){sure=b.dataset.ff==='true';fx();$('ff').children[sure?0:1].focus()}};
+$('qa').innerHTML=D.qa.map(([q,a],i)=>`<details${i?'':' open'}><summary>${q}</summary>${a}</details>`).join('');
+const X=window.PRIVATE;if(X){
+$('ciego').innerHTML='<h3 style="margin-top:36px">A ciegas, junto al autor</h3><p>El comentador no vio el texto del libro. Estos fragmentos sólo están en tu ordenador.</p>'+X.blind.map(b=>`<div class="duo"><div><b>${esc(b.game)}, ${esc(b.move)}: el libro</b><q>${esc(b.author)}</q></div><div class="now"><b>El comentador</b><q>${esc(b.ours)}</q></div></div>`).join('');
+$('estandar').innerHTML='<h3 style="margin-top:36px">El mismo comentario, estandarizado</h3>'+X.standard.map(b=>`<div class="duo"><div class="was"><b>Original, ${esc(b.move)}</b><q>${esc(b.original)}</q></div><div><b>gpt-oss, como en noviembre</b><q>${esc(b.old)}</q></div><div class="now"><b>${esc(b.name)}, ahora</b><q>${esc(b.now)}</q></div></div>`).join('')}
+
+}</script></body></html>
