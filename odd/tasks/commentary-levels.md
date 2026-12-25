@@ -1,0 +1,43 @@
+# Commentary for every level, learned from the annotated books
+
+Objective: the game commentator explains uncommented games well, for people under 2000 first and for FM, IM and GM too.
+Branch: `feat/commentary-levels` (from `main` v0.151.0). Delivery: ask-on-risk; push, tag and release only when the user says so.
+Tests: Vitest (`--minWorkers=1 --maxWorkers=N`), `node --test` for the scripts, `tsc --noEmit` in both packages.
+
+## Specs
+
+- S1. "analices algunas partidas comentadas, sobretodo de los libros de kasparov "Mis geniales predecesores" y el de "El ajedrez de torneo", todas las que puedas", stopping at the positions with Stockfish, "sobretodo también lo que pasa después en cada partida".
+- S2. "quitar todos los comentarios de una partida e intentar comentarlas desde cero y después comparar los comentarios nuevos con los existentes".
+- S3. Comment "a largo plazo o tambien enfocado en la posición actual": "las debilidades de la posición, posibilidades estratégicas, tácticas, jugadas trampas difíciles de ver".
+- S4. "niveles de menos de 2000 que expliquen bien las ideas pero también [...] maestro internacional, maestro fide, gran maestro"; "debe de permitirse adaptarse el comentario a diferentes niveles"; comments "humanos y asequibles para personas normales".
+- S5. "Revisa si encuentras recursos buenos en internet de bases de datos que se puedan acceder por api, finales, aperturas, comentarios de partidas".
+- S6. "busques las partidas originales [...] para poder sugerir correcciones de bugs de las partidas"; a book game may "erróneamente hacer referencia a una partida diferente".
+- S7. "Si necesitas una base de datos especiales como un RAG [...] se puede hacer y de nan existen recursos".
+- S8. "Agrega al informe un apartado de preguntas y respuestas en que recojas las respuetas de las preguntas que te voy haciendo".
+- S9. "Este informe debe de ser permanente, por ello crea un show_inform.bat y .sh que permita en cualquier momento abrirlo junto con la app."
+- S10. Answer: "dime si tienes acceso a la base de datos de partidas"; "si lichess es opensource y se puede acceder a su código?"
+
+Constraints: book text is copyrighted, so excerpts stay out of git and of any public page. The key of localhost:4000 is for that server only.
+
+- S11 (2026-12-25) "revises los comentarios anonimizados o estandarizados de la base de datos, si se pueden mejorar, pues se hizo anteriormente con modelos no tan buenos y me gustaría que uses deepseek-v4-flash para ello o glm5.3-flash evaluando cuál lo hace mejor."
+- S12 (2026-12-25) "También prueba estos dos modelos para comentador."
+
+## Tasks
+
+- [ ] T1 (S1) Stockfish analysis of the Kasparov and Bronstein games; what the authors comment and when. Inline.
+- [ ] T2 (S2) Blind exercise: strip, comment, compare with the author; before and after. Inline.
+- [ ] T3 (S3, S4) Commentator: audience levels, long-term facts, hard-to-see moves. Inline.
+- [ ] T4 (S7) RAG: measure it, keep it only if it helps. Inline.
+- [ ] T5 (S5, S10) External resources, checked against the live services. Inline.
+- [ ] T6 (S6) Original games against book games; suggested corrections. Inline.
+- [ ] T7 (S8, S9, S10) Permanent report with questions and answers, `show_inform.sh` / `.bat`. Inline.
+- [ ] T8 (S11) Standardised comments: compare models, redo them in a copy of the database. Inline.
+- [ ] T9 (S12) The same models as commentator, in the blind exercise. Inline.
+
+## Log
+
+- L1 (2026-12-25), the user's request, verbatim:
+
+> me gustaría que analices algunas partidas comentadas, sobretodo de los libros de kasparov "Mis geniales predecesores" y el de "El ajedrez de torneo", todas las que puedas y mejores el aprendizaje del comentador de partidas deteniendote y analizando las posiciones con stockfish, sobretodo también lo que pasa después en cada partida haciendo como un match o alineación o lo que pudiera pasar, y como comentar mejor las partidas haciendo análisis a largo plazo o tambien enfocado en la posición actual de cada posicion del tablero, viendo las debilidades de la posición, posibilidades estratégicas, tácticas, jugadas trampas difíciles de ver? dime si tienes acceso a la base de datos de partidas que tienen todas las partidas comentadas de los libros y además de lichess pues en esta base de datos se puede obtener buenos análisis, ideas de los comentarios. Y me interesa mucho sobretodo que se comente para niveles de menos de 2000 que expliquen bien las ideas pero también que se pueda brindar análisis para diferentes niveles como para maestro internacional, maestro fide, gran maestro, con la ayuda del motor stockfish y la base de datos. Revisa si encuentras recursos buenos en internet de bases de datos que se puedan acceder por api, finales, aperturas, comentarios de partidas, tambien en la parte de errores de las partidas de los libros, me gustaría que busques las partidas originales, que no deben de diferir mucho de la de los libros sino pudiera erróneamente hacer referencia a una partida diferente, para poder sugerir correcciones de bugs de las partidas, esta app sobretodo está destinada al aprendizaje del ajedrez y mejoramiento del nivel, también a practicar, el entrenimiento repasando partidas comentadas, por eso me es muy importante que sea capaz de comentar partidas no comentadas y para ello para el aprendizaje se puede hacer el ejercicio con las partidas de los libros de kasparov de quitar todos los comentarios de una partida e intentar comentarlas desde cero y después comparar los comentarios nuevos con los existentes, con la tecnología de hoy y la ayuda de stockfish debe de mejorarse mucho los comentarios y hacerlos también humanos y asequibles para personas normales a diferentes niveles por lo que debe de permitirse adaptarse el comentario a diferentes niveles. Si necesitas una base de datos especiales como un RAG que pueda ayudar con esto, se puede hacer  y de nan existen recursos que pueden ayudar rápidamente con la indexación. Agrega al informe un apartado de preguntas y respuestas en que recojas las respuetas de las preguntas que te voy haciendo aquí para después poder repasarlas cuando quiera. Este informe debe de ser permanente, por ello crea un show_inform.bat y .sh que permita en cualquier momento abrirlo junto con la app. Me puedes decir también si lichess es opensource y se puede acceder a su código?
+- L2 2026-12-25 user (verbatim): "me gustaría que revises los comentarios anonimizados o estandarizados de la base de datos, si se pueden mejorar, pues se hizo anteriormente con modelos no tan buenos y me gustaría que uses deepseek-v4-flash para ello o glm5.3-flash evaluando cuál lo hace mejor. También prueba estos dos modelos para comentador."
+- 2026-12-25: glm5.3-flash answers 403 on localhost:4000 (not enabled for this key, not in /models). The standardised rows are not in the local comments.sqlite (comment_translations is empty); they live in the private repository chessreader-resources, which needs the user's word to be read.
