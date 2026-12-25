@@ -18,7 +18,7 @@ vi.mock('../viewer/components/EvalBar', () => ({ default: ({ direction }: { dire
 vi.mock('../library/review/useMoveHints', () => ({ useMoveHints: () => ({}) }))
 
 vi.mock('../../shared/chess/ChessBoard', () => ({
-  default: ({ fen, onSquareClick, arrows, customSquareStyles }: { fen: string; onSquareClick?: (s: string) => void; arrows?: { startSquare: string; endSquare: string }[]; customSquareStyles?: Record<string, unknown> }) => (
+  default: ({ fen, onSquareClick, arrows, customSquareStyles, hideLabels }: { hideLabels?: boolean; fen: string; onSquareClick?: (s: string) => void; arrows?: { startSquare: string; endSquare: string }[]; customSquareStyles?: Record<string, unknown> }) => hideLabels ? <div data-testid="thumb">{fen}</div> : (
     <div data-testid="board">{fen}{['e2', 'e4'].map((s) => <button key={s} onClick={() => onSquareClick?.(s)}>sq-{s}</button>)}
       <span data-testid="board-arrows">{(arrows ?? []).map((a) => `${a.startSquare}${a.endSquare}`).join(',')}</span>
       <span data-testid="board-squares">{Object.keys(customSquareStyles ?? {}).sort().join(',')}</span>

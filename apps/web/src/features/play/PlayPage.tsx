@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Chess, type Square } from 'chess.js'
 import ChessBoard from '../../shared/chess/ChessBoard'
 import EvalBar from '../viewer/components/EvalBar'
@@ -29,8 +29,15 @@ import PositionComments from '../comments/PositionComments'
 import { usePlayPrefs, type EvalBarPosition, type LiveCommentSide } from './playPrefs'
 import { TutorResizeHandle } from './TutorResizeHandle'
 import { thinkingNow } from './thinkTime'
-import { ideaCues, ideaSegments } from './ideaCues'
+import { ideaCues } from './ideaCues'
 import { analyseMoves, analyseSans, describePiece, formatScore, localSan, precomputeHints, type PieceMove } from './pieceAnalysis'
+import { useCoach } from './tutor/useCoach'
+import { CoachPanel } from './tutor/CoachPanel'
+import { LayerBar } from './tutor/LayerBar'
+import { GameHistory } from './tutor/GameHistory'
+import { KeyMoments } from './tutor/KeyMoments'
+import { TutorText } from './tutor/TutorText'
+import { COACH_TEXT } from './tutor/coachText'
 import { bookCandidates, loadPositionIndex, type BookGame, type PositionIndex } from './bookPositions'
 
 /** The game played so far as PGN, with the players' names. */
@@ -189,18 +196,21 @@ export default function PlayPage() {
   const myTurn = p.status === 'playing' && (p.mode === 'human' || (p.fen.split(' ')[1] === 'w') === (p.color === 'white'))
   const prefs = usePlayPrefs()
   // The colours of each piece's moves, computed piece by piece while I think (S14.4).
-  const [pre, setPre] = useState<{ fen: string; hints: Record<string, Record<string, MoveHint>> }>({ fen: '', hints: {} })
+  // The coach uses the same scores to hold a blunder before it is played.
+  const [pre, setPre] = useState<{ fen: string; hints: Record<string, Record<string, MoveHint>>; scores: Record<string, PieceMove[]> }>({ fen: '', hints: {}, scores: {} })
+  const coachOn = settings.playIdeas && p.mode !== 'human' && (p.status === 'playing' || p.status === 'thinking')
+  const wantScores = myTurn && (settings.playMoveHints || (coachOn && prefs.brake))
   useEffect(() => {
-    if (!settings.playMoveHints || !myTurn) return
+    if (!wantScores) return
     let live = true
     const fen = p.fen
-    setPre({ fen, hints: {} })
-    void precomputeHints(playAnalyse, fen, (square, h) => {
-      if (live) setPre((prev) => (prev.fen === fen ? { fen, hints: { ...prev.hints, [square]: h } } : prev))
+    setPre({ fen, hints: {}, scores: {} })
+    void precomputeHints(playAnalyse, fen, (square, h, moves) => {
+      if (live) setPre((prev) => (prev.fen === fen ? { fen, hints: { ...prev.hints, [square]: h }, scores: { ...prev.scores, [square]: moves } } : prev))
     }, () => live).catch(() => undefined)
     return () => { live = false }
-  }, [p.fen, myTurn, settings.playMoveHints])
-  const preHints = selected && pre.fen === p.fen ? pre.hints[selected] : undefined
+  }, [p.fen, wantScores])
+  const preHints = settings.playMoveHints && selected && pre.fen === p.fen ? pre.hints[selected] : undefined
   const lateHints = useMoveHints(p.fen, selected, settings.playMoveHints && myTurn && !preHints)
   const hints = preHints ?? lateHints
   // Book comments for the position, after both sides' moves or one side's (S14.2).
@@ -234,6 +244,12 @@ export default function PlayPage() {
     void analyseSans(playAnalyse, fen, candidateKey.split(' ')).then((scores) => { if (live) setGmEval({ fen, scores }) }, () => undefined)
     return () => { live = false }
   }, [candidateKey, p.fen, myTurn])
+  // Traps that can still be set from here, by my side (S3, S16).
+  const [traps, setTraps] = useState<Trap[]>([])
+  useEffect(() => { if (settings.playIdeas) void loadTraps().then(setTraps) }, [settings.playIdeas])
+  const coach = useCoach({ on: coachOn, myTurn, lang, traps, scores: pre.fen === p.fen ? pre.scores : {} })
+  // While the coach waits for an answer, the notes on this position (which tell it) wait too.
+  const waits = (n: { who: string; fen?: string }) => coach.asking && n.who === 'tutor' && n.fen === p.fen
   // A tutor idea is shown on the board for a moment; hovering its moves or squares shows them (S14.3).
   const [flash, setFlash] = useState<CueBoard | null>(null)
   const [hover, setHover] = useState<CueBoard | null>(null)
@@ -261,10 +277,8 @@ export default function PlayPage() {
     return () => { live = false }
   }, [p.fen, myTurn, settings.playHumanHint, settings.playHumanRating])
   // Ideas for my move (S3) and the pattern of the last move (S4).
-  const ideas = settings.playIdeas && myTurn && p.mode !== 'human' ? playIdeas(p.fen, p.sans, p.color, lang) : null
-  // Traps that can still be set from here, by my side (S3, S16).
-  const [traps, setTraps] = useState<Trap[]>([])
-  useEffect(() => { if (settings.playIdeas) void loadTraps().then(setTraps) }, [settings.playIdeas])
+  const ideas = useMemo(() => (settings.playIdeas && myTurn && p.mode !== 'human' ? playIdeas(p.fen, p.sans, p.color, lang) : null),
+    [settings.playIdeas, myTurn, p.mode, p.fen, p.sans, p.color, lang])
   const trapHere = ideas ? trapsAt(p.fen, traps).filter((x) => x.trap.side === p.color).slice(0, 2) : []
   const notationStyle = useSettingsStore((s) => s.notationStyle)
   // Traps by position (S15): on my turn, the moves that lead into a position of one of my traps, whatever the move order.
@@ -281,12 +295,16 @@ export default function PlayPage() {
     }
   })()
   const humanHere = settings.playHumanHint && myTurn && human?.fen === p.fen ? human.value : null
+  /** Play a move, unless the coach holds it first (S4 of play-tutor-board). */
+  const tryMove = (from: string, to: string, promotion?: string) => {
+    setSelected(null)
+    setHover(null)
+    return coach.hold(from, to, promotion) ? false : p.move(from, to, promotion)
+  }
   const click = (square: string) => {
-    if (selected && targets.includes(square as Square)) {
-      p.move(selected, square)
-      setSelected(null)
-      return
-    }
+    if (selected && targets.includes(square as Square)) { tryMove(selected, square); return }
+    if (coach.held) coach.release()
+    coach.touch(square)
     const piece = new Chess(p.fen).get(square as Square)
     const mine = !!piece && piece.color === p.fen.split(' ')[1]
     setSelected(mine ? square : null)
@@ -302,11 +320,11 @@ export default function PlayPage() {
   const check = 'flex items-center gap-1.5 text-xs text-slate-700'
 
   const squareStyles: Record<string, CSSProperties> = {}
-  for (const target of ideas?.targets ?? []) {
-    squareStyles[target.square] = { boxShadow: 'inset 0 0 0 3px rgba(234, 88, 12, 0.8)' }
-  }
+  // The layers and helps of the coach; what is hovered takes the board for itself.
+  if (!hover) Object.assign(squareStyles, coach.board.squareStyles)
   // The squares of a tutor idea, under the colours of the chosen piece's moves.
-  const cue = hover ?? flash
+  const cue = hover ?? (coach.asking || coach.held ? null : flash)
+  const arrows = hover ? hover.arrows : [...coach.board.arrows, ...(cue?.arrows ?? []).filter((a) => !coach.board.arrows.some((b) => b.startSquare === a.startSquare && b.endSquare === a.endSquare))]
   if (cue) Object.assign(squareStyles, cue.squareStyles)
   for (const [square, hint] of Object.entries(hints)) {
     const c = HINT_COLOR[hint]
@@ -335,7 +353,7 @@ export default function PlayPage() {
   const collapsed = prefs.configCollapsed
 
   return (
-    <div className={`mx-auto flex ${pageWidth} flex-col gap-4 px-4 py-6 md:flex-row`}>
+    <div className={`mx-auto grid ${pageWidth} grid-cols-1 gap-4 px-4 py-6 md:grid-cols-[minmax(0,520px)_minmax(0,1fr)] md:grid-rows-[auto_1fr]`}>
       <div className="w-full max-w-[520px]">
         {row(top)}
         {barAt('top') && <div data-testid="play-eval-bar" className="my-1 w-full"><EvalBar fen={p.fen} direction="horizontal" /></div>}
@@ -348,111 +366,23 @@ export default function PlayPage() {
               orientation={orientation}
               lastMove={p.lastMove}
               allowDragging={p.status === 'playing'}
-              onPieceDrop={(from, to) => { setSelected(null); return p.move(from, to) }}
+              onPieceDrop={(from, to) => tryMove(from, to)}
               onSquareClick={p.status === 'playing' ? click : undefined}
               selectedSquare={selected}
               legalTargets={Object.keys(hints).length ? [] : targets}
               customSquareStyles={squareStyles}
-              arrows={cue?.arrows ?? []}
+              arrows={arrows}
             />
           </div>
           {barAt('right') && sideBar}
         </div>
         {barAt('bottom') && <div data-testid="play-eval-bar" className="my-1 w-full"><EvalBar fen={p.fen} direction="horizontal" /></div>}
         {row(top === 'white' ? 'black' : 'white')}
-        {p.gameInfo && (
-          <a className="mt-1 block text-xs text-blue-700 underline" href={p.gameInfo.url} target="_blank" rel="noreferrer">
-            Lichess: {p.gameInfo.speed} · {p.gameInfo.rated ? t.rated : t.casual}
-          </a>
-        )}
-        {p.sans.length > 0 && (
-          <OpenInStudy title={p.players ? `${p.players.white.name} – ${p.players.black.name}` : 'Game'} load={() => Promise.resolve(gamePgn(p.sans, p.players))} />
-        )}
-        {settings.playMoveStatus && j && (
-          <p data-testid="move-status" className="mt-2 flex items-center gap-2 text-sm">
-            <span aria-hidden="true" className="inline-block h-3 w-3 rounded-full" style={{ background: MOVE_KIND_COLORS[j.kind] }} />
-            <span>
-              <strong>{j.san}</strong>: {t.kinds[j.kind]}
-              {j.opening ? ` · ${j.opening}` : ''}
-              {j.tablebase ? ` · ${t.tb[j.tablebase as keyof typeof t.tb] ?? j.tablebase}` : ''}
-              {!j.opening && !j.tablebase && j.loss >= 2 ? ` (−${j.loss}%)` : ''}
-            </span>
-          </p>
-        )}
-        {lastThemes.length > 0 && <p data-testid="move-themes" className="mt-1 text-xs text-slate-600">🧩 {t.themes}: {lastThemes.join(', ')}</p>}
-        {ideas && (ideas.opening || ideas.targets.length > 0 || ideas.chances.length > 0 || trapHere.length > 0 || trapMoves.length > 0) && (
-          <div data-testid="play-ideas" className="mt-2 rounded border border-amber-200 bg-amber-50 p-2 text-xs text-amber-950">
-            {ideas.opening && <p>📖 {ideas.opening}</p>}
-            {ideas.targets.length > 0 && <p>🎯 {t.targets}: {ideas.targets.map((x) => `${x.square} (${x.why})`).join(', ')}</p>}
-            {ideas.chances.length > 0 && <p>⚡ {t.chances}: {ideas.chances.join(' ')}</p>}
-            {trapHere.map(({ trap, ply }) => (
-              <div key={trap.id}>
-                <p>🪤 {t.trap}: <strong>{lang === 'es' && trap.titleEs ? trap.titleEs : trap.title}</strong> — {trap.sans[ply]}{trap.fall ? ` (${t.falls} ${trap.fall}/5)` : ''}</p>
-                <LinePlayer key={p.fen} fen={p.fen} moves={trap.sans.slice(ply)} orientation={p.color} initiallyOpen={false} testId="play-trap-line" className="ml-4" />
-              </div>
-            ))}
-            {trapMoves.length > 0 && (
-              <p data-testid="play-trap-moves">🪤 {t.trapMoves}: {trapMoves.map((m) => `${formatSan(m.san, lang, notationStyle)} (${m.traps.slice(0, 2).map((x) => (lang === 'es' && x.titleEs ? x.titleEs : x.title)).join(', ')})`).join(' · ')}</p>
-            )}
-            <InfoSection topic="ideas" opening={ideas.opening} themes={lastThemes}
-              idea={trapHere.map(({ trap }) => (lang === 'es' && trap.introEs ? trap.introEs : trap.intro)).join(' ') || undefined} testId="play-info" />
-          </div>
-        )}
-        {humanHere && humanHere.moves.length > 0 && (
-          <p data-testid="human-moves" className="mt-1 text-sm text-slate-700">
-            🧑 {t.humanSays(humanHere.rating)} {humanHere.moves.map((m) => `${m.san} (${Math.round(m.probability * 100)}%)`).join(', ')}
-          </p>
-        )}
-        {candidates.length > 0 && (
-          <section data-testid="gm-moves" aria-label={t.gmTitle} className="mt-2 rounded border border-emerald-200 bg-emerald-50 p-2 text-xs text-emerald-950">
-            <h3 className="font-semibold">♟ {t.gmTitle}</h3>
-            <ul className="mt-1 flex flex-col gap-1">
-              {candidates.map((c) => {
-                const ev = gmEval.fen === p.fen ? gmEval.scores[c.san] : undefined
-                const total = candidates.reduce((n, x) => n + x.count, 0)
-                return (
-                  <li key={c.san}>
-                    <strong>{localSan(c.san, lang)}</strong> · {t.games(c.count)} ({Math.round((c.count / total) * 100)}%)
-                    {ev ? ` · ${formatScore(ev, lang)}` : ''}
-                    <ul className="ml-4">
-                      {c.games.slice(0, 3).map((g) => (
-                        <li key={g.gameId} className="flex flex-wrap items-center gap-x-2">
-                          <span>{g.white ?? '?'} – {g.black ?? '?'} {g.result}{g.termination ? ` (${g.termination})` : ''}{g.year ? `, ${g.year}` : ''}</span>
-                          <OpenInStudy title={`${g.white ?? '?'} – ${g.black ?? '?'}`} load={() => Promise.resolve(bookGamePgn(g))} />
-                        </li>
-                      ))}
-                    </ul>
-                  </li>
-                )
-              })}
-            </ul>
-          </section>
-        )}
-        {showLegend && (
-          <ul aria-label={t.colours} className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-600">
-            {(Object.keys(MOVE_KIND_COLORS) as MoveKind[]).map((k) => (
-              <li key={k} className="flex items-center gap-1">
-                <span aria-hidden="true" className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: MOVE_KIND_COLORS[k] }} />
-                {t.legendKinds[k]}
-              </li>
-            ))}
-          </ul>
-        )}
-        <p className="mt-2 text-sm text-slate-600">
-          {p.sans.map((s, i) => {
-            const kind = kindOf.get(i + 1)
-            return (
-              <span key={i}>
-                {i % 2 === 0 ? `${i / 2 + 1}. ` : ''}
-                <span style={kind ? { color: MOVE_KIND_COLORS[kind], fontWeight: 600 } : undefined}>{s}</span>{' '}
-              </span>
-            )
-          })}
-        </p>
-        {p.status === 'thinking' && <p className="text-xs text-slate-500">{t.thinking}</p>}
+        {coachOn && <LayerBar layers={coach.layers} fen={p.fen} lang={lang} orientation={orientation} onCue={setHover} />}
+        {p.status === 'thinking' && <p className="mt-1 text-xs text-slate-500">{t.thinking}</p>}
         {p.result && <p className="mt-1 font-semibold">{p.result}</p>}
       </div>
-      <div className="flex flex-1 flex-col gap-3">
+      <div className="flex min-w-0 flex-col gap-3 md:col-start-2 md:row-span-2 md:row-start-1">
         <div className="flex items-center justify-between gap-2">
           <h1 className="text-xl font-bold text-slate-800">{t.title}</h1>
           <button type="button" aria-expanded={!collapsed} aria-controls="play-config" onClick={() => prefs.set({ configCollapsed: !collapsed })}
@@ -460,6 +390,8 @@ export default function PlayPage() {
             <span aria-hidden="true">{collapsed ? '▸' : '▾'}</span>{t.config}
           </button>
         </div>
+        {coachOn && <CoachPanel coach={coach} fen={p.fen} lang={lang} orientation={orientation} myTurn={myTurn} onCue={setHover} onPlay={(from, to, promotion) => { setSelected(null); setHover(null); p.move(from, to, promotion) }} />}
+        {p.status === 'over' && settings.playIdeas && p.mode !== 'human' && <KeyMoments sans={p.sans} judgements={p.judgements} me={p.color} lang={lang} kinds={t.kinds} />}
         {!collapsed && (
           <div id="play-config" className="flex flex-col gap-3">
             <div className="flex flex-wrap items-end gap-2">
@@ -583,21 +515,99 @@ export default function PlayPage() {
         )}
         <section ref={tutorRef} aria-label={t.tutor} style={{ height: prefs.tutorHeight }} className="flex flex-col gap-1 overflow-y-auto scroll-smooth rounded border border-slate-200 bg-white p-2">
           <h2 className="sticky top-0 bg-white text-sm font-semibold text-slate-700">🎓 {t.tutor}</h2>
-          {p.log.map((n, i) => (
+          {p.log.map((n, i) => waits(n) ? null : (
             <p key={`${i}-${n.count ?? 1}`} style={n.count ? { animation: 'cue-blink 0.6s ease-in-out 3' } : undefined}
               className={`text-sm ${n.who === 'tutor' ? 'text-indigo-800' : n.who === 'opponent' ? 'text-rose-800' : 'text-slate-800'}`}>
               <span className="mr-1 text-xs text-slate-400">{Math.ceil(n.ply / 2)}.</span>
               {n.who === 'opponent' ? `${t.opp}: ` : ''}
-              {n.fen ? ideaSegments(n.text, n.fen, lang).map((seg, k) => seg.board ? (
-                <span key={k} tabIndex={0} className="cursor-help underline decoration-dotted underline-offset-2"
-                  onMouseEnter={() => setHover(seg.board!)} onMouseLeave={() => setHover(null)}
-                  onFocus={() => setHover(seg.board!)} onBlur={() => setHover(null)}>{seg.text}</span>
-              ) : <span key={k}>{seg.text}</span>) : n.text}
+              {n.fen ? <TutorText text={n.text} fen={n.fen} lang={lang} orientation={orientation} onCue={setHover} /> : n.text}
               {n.count ? <> <strong className="text-xs">({n.count}x)</strong></> : null}
             </p>
           ))}
         </section>
         <TutorResizeHandle height={prefs.tutorHeight} label={t.resizeTutor} onChange={(tutorHeight) => prefs.set({ tutorHeight })} />
+      </div>
+      <div className="min-w-0 max-w-[520px] md:col-start-1 md:row-start-2">
+        {p.gameInfo && (
+          <a className="mt-1 block text-xs text-blue-700 underline" href={p.gameInfo.url} target="_blank" rel="noreferrer">
+            Lichess: {p.gameInfo.speed} · {p.gameInfo.rated ? t.rated : t.casual}
+          </a>
+        )}
+        {p.sans.length > 0 && (
+          <OpenInStudy title={p.players ? `${p.players.white.name} – ${p.players.black.name}` : 'Game'} load={() => Promise.resolve(gamePgn(p.sans, p.players))} />
+        )}
+        {settings.playMoveStatus && j && (
+          <p data-testid="move-status" className="mt-2 flex items-center gap-2 text-sm">
+            <span aria-hidden="true" className="inline-block h-3 w-3 rounded-full" style={{ background: MOVE_KIND_COLORS[j.kind] }} />
+            <span>
+              <strong>{j.san}</strong>: {t.kinds[j.kind]}
+              {j.opening ? ` · ${j.opening}` : ''}
+              {j.tablebase ? ` · ${t.tb[j.tablebase as keyof typeof t.tb] ?? j.tablebase}` : ''}
+              {!j.opening && !j.tablebase && j.loss >= 2 ? ` (−${j.loss}%)` : ''}
+            </span>
+          </p>
+        )}
+        {lastThemes.length > 0 && !coach.asking && <p data-testid="move-themes" className="mt-1 text-xs text-slate-600">🧩 {t.themes}: {lastThemes.join(', ')}</p>}
+        {ideas && (ideas.opening || ideas.targets.length > 0 || ideas.chances.length > 0 || trapHere.length > 0 || trapMoves.length > 0) && (
+          <details data-testid="play-ideas" className="mt-2 rounded border border-amber-200 bg-amber-50 p-2 text-xs text-amber-950">
+            <summary className="cursor-pointer font-semibold">{COACH_TEXT[lang].ui.more}</summary>
+            {ideas.opening && <p>📖 {ideas.opening}</p>}
+            {ideas.targets.length > 0 && <p>🎯 {t.targets}: {ideas.targets.map((x) => `${x.square} (${x.why})`).join(', ')}</p>}
+            {ideas.chances.length > 0 && <p>⚡ {t.chances}: {ideas.chances.join(' ')}</p>}
+            {trapHere.map(({ trap, ply }) => (
+              <div key={trap.id}>
+                <p>🪤 {t.trap}: <strong>{lang === 'es' && trap.titleEs ? trap.titleEs : trap.title}</strong> — {trap.sans[ply]}{trap.fall ? ` (${t.falls} ${trap.fall}/5)` : ''}</p>
+                <LinePlayer key={p.fen} fen={p.fen} moves={trap.sans.slice(ply)} orientation={p.color} initiallyOpen={false} testId="play-trap-line" className="ml-4" />
+              </div>
+            ))}
+            {trapMoves.length > 0 && (
+              <p data-testid="play-trap-moves">🪤 {t.trapMoves}: {trapMoves.map((m) => `${formatSan(m.san, lang, notationStyle)} (${m.traps.slice(0, 2).map((x) => (lang === 'es' && x.titleEs ? x.titleEs : x.title)).join(', ')})`).join(' · ')}</p>
+            )}
+            <InfoSection topic="ideas" opening={ideas.opening} themes={lastThemes}
+              idea={trapHere.map(({ trap }) => (lang === 'es' && trap.introEs ? trap.introEs : trap.intro)).join(' ') || undefined} testId="play-info" />
+          </details>
+        )}
+        {humanHere && humanHere.moves.length > 0 && (
+          <p data-testid="human-moves" className="mt-1 text-sm text-slate-700">
+            🧑 {t.humanSays(humanHere.rating)} {humanHere.moves.map((m) => `${m.san} (${Math.round(m.probability * 100)}%)`).join(', ')}
+          </p>
+        )}
+        {candidates.length > 0 && (
+          <section data-testid="gm-moves" aria-label={t.gmTitle} className="mt-2 rounded border border-emerald-200 bg-emerald-50 p-2 text-xs text-emerald-950">
+            <h3 className="font-semibold">♟ {t.gmTitle}</h3>
+            <ul className="mt-1 flex flex-col gap-1">
+              {candidates.map((c) => {
+                const ev = gmEval.fen === p.fen ? gmEval.scores[c.san] : undefined
+                const total = candidates.reduce((n, x) => n + x.count, 0)
+                return (
+                  <li key={c.san}>
+                    <strong>{localSan(c.san, lang)}</strong> · {t.games(c.count)} ({Math.round((c.count / total) * 100)}%)
+                    {ev ? ` · ${formatScore(ev, lang)}` : ''}
+                    <ul className="ml-4">
+                      {c.games.slice(0, 3).map((g) => (
+                        <li key={g.gameId} className="flex flex-wrap items-center gap-x-2">
+                          <span>{g.white ?? '?'} – {g.black ?? '?'} {g.result}{g.termination ? ` (${g.termination})` : ''}{g.year ? `, ${g.year}` : ''}</span>
+                          <OpenInStudy title={`${g.white ?? '?'} – ${g.black ?? '?'}`} load={() => Promise.resolve(bookGamePgn(g))} />
+                        </li>
+                      ))}
+                    </ul>
+                  </li>
+                )
+              })}
+            </ul>
+          </section>
+        )}
+        {showLegend && (
+          <ul aria-label={t.colours} className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-600">
+            {(Object.keys(MOVE_KIND_COLORS) as MoveKind[]).map((k) => (
+              <li key={k} className="flex items-center gap-1">
+                <span aria-hidden="true" className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: MOVE_KIND_COLORS[k] }} />
+                {t.legendKinds[k]}
+              </li>
+            ))}
+          </ul>
+        )}
+        <GameHistory sans={p.sans} kinds={kindOf} lang={lang} orientation={orientation} rows={prefs.historyRows} onRows={(historyRows) => prefs.set({ historyRows })} />
       </div>
     </div>
   )

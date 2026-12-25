@@ -1,5 +1,10 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
+import type { LayerId } from './tutor/coachPosition'
+
+/** What the coach may give away, each on its own or all together. */
+export const AIDS = ['question', 'zone', 'arrow', 'move'] as const
+export type AidId = (typeof AIDS)[number]
 
 /** Whose positions get the book comments: after both sides' moves, only mine, or only the opponent's. */
 export type LiveCommentSide = 'off' | 'both' | 'mine' | 'opponent'
@@ -25,6 +30,14 @@ interface PlayPrefs {
   tutorHeight: number
   /** The configuration block (opponent, colour, options) folded away (S13). */
   configCollapsed: boolean
+  /** Board layers laid over the position. */
+  layers: LayerId[]
+  /** Helps of the coach that are on. */
+  aids: AidId[]
+  /** Hold a blunder once before playing it. */
+  brake: boolean
+  /** The moves played: a row for each move number, instead of one running line. */
+  historyRows: boolean
   set: (p: Partial<Omit<PlayPrefs, 'set' | 'reset'>>) => void
   reset: () => void
 }
@@ -37,6 +50,10 @@ const DEFAULTS = {
   evalBarPosition: 'left' as EvalBarPosition,
   tutorHeight: TUTOR_HEIGHT.initial,
   configCollapsed: false,
+  layers: ['plan'] as LayerId[],
+  aids: ['question'] as AidId[],
+  brake: true,
+  historyRows: false,
 }
 
 /** Clamps a tutor height to its bounds. */
@@ -49,6 +66,5 @@ export const usePlayPrefs = create<PlayPrefs>()(persist((set) => ({
   reset: () => set(DEFAULTS),
 }), {
   name: 'play-prefs',
-  partialize: ({ liveComments, positionComments, gmMoves, explainTouch, evalBarPosition, tutorHeight, configCollapsed }) =>
-    ({ liveComments, positionComments, gmMoves, explainTouch, evalBarPosition, tutorHeight, configCollapsed }),
+  partialize: (state) => Object.fromEntries((Object.keys(DEFAULTS) as (keyof typeof DEFAULTS)[]).map((k) => [k, state[k]])),
 }))
