@@ -1,5 +1,6 @@
 import type { Lang } from '@chess-ebook/chess-shared'
 import type { CueBoard } from '../../library/narration/cueStyles'
+import type { TutorBoard } from './stepMarks'
 import { ideaCues, ideaSegments } from '../ideaCues'
 import { HoverMove } from './HoverMove'
 
@@ -11,7 +12,7 @@ const hasCue = (b: CueBoard) => b.arrows.length > 0 || Object.keys(b.squareStyle
  * that, and a move also shows its position in a thumbnail.
  */
 export function TutorText({ text, fen, lang, onCue, lineCue, orientation, className, testId }: {
-  text: string; fen: string; lang: Lang; onCue: (cue: CueBoard | null) => void; lineCue?: CueBoard
+  text: string; fen: string; lang: Lang; onCue: (cue: TutorBoard | null) => void; lineCue?: TutorBoard
   orientation?: 'white' | 'black'; className?: string; testId?: string
 }) {
   const whole = () => { const b = lineCue ?? ideaCues(text, fen, lang); onCue(hasCue(b) ? b : null) }

@@ -37,6 +37,7 @@ import { LayerBar } from './tutor/LayerBar'
 import { GameHistory } from './tutor/GameHistory'
 import { KeyMoments } from './tutor/KeyMoments'
 import { TutorText } from './tutor/TutorText'
+import type { TutorBoard } from './tutor/stepMarks'
 import { COACH_TEXT } from './tutor/coachText'
 import { bookCandidates, loadPositionIndex, type BookGame, type PositionIndex } from './bookPositions'
 
@@ -252,7 +253,7 @@ export default function PlayPage() {
   const waits = (n: { who: string; fen?: string }) => coach.asking && n.who === 'tutor' && n.fen === p.fen
   // A tutor idea is shown on the board for a moment; hovering its moves or squares shows them (S14.3).
   const [flash, setFlash] = useState<CueBoard | null>(null)
-  const [hover, setHover] = useState<CueBoard | null>(null)
+  const [hover, setHover] = useState<TutorBoard | null>(null)
   const lastNote = p.log[p.log.length - 1]
   useEffect(() => {
     if (!lastNote?.fen || lastNote.fen !== usePlayStore.getState().fen) return
@@ -372,6 +373,7 @@ export default function PlayPage() {
               legalTargets={Object.keys(hints).length ? [] : targets}
               customSquareStyles={squareStyles}
               arrows={arrows}
+              steps={(hover ?? coach.board).steps}
             />
           </div>
           {barAt('right') && sideBar}

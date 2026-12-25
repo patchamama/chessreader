@@ -52,8 +52,22 @@ describe('board layers (S1)', () => {
     expect(layersFor({ fen: after('e4'), me: 'black', lang: 'en', traps }).trap).toBeUndefined()
   })
   it('plan: castling when it is possible, else bringing out a piece', () => {
-    expect(arrows(layersFor({ fen: PINNED, me: 'white', lang: 'en', traps: [] }).plan)).toEqual(['e1g1'])
+    expect(arrows(layersFor({ fen: PINNED, me: 'white', lang: 'en', traps: [] }).plan)).toEqual(['e1g1', 'b1c3'])
     expect(layersFor({ fen: after('e4 e5'), me: 'white', lang: 'en', traps: [] }).plan!.text).toMatch(/knight|bishop/)
+  })
+  it('a plan of several moves keeps their order, each from the position the one before leaves (S11)', () => {
+    const { plan } = layersFor({ fen: after('e4 e5'), me: 'white', lang: 'en', traps: [] })
+    const steps = plan!.steps!
+    expect(steps.map((s) => s.san)).toEqual(['Nf3', 'Nc3', 'Bc4'])
+    expect(plan!.cue.arrows.map((a) => a.from + a.to)).toEqual(steps.map((s) => s.from + s.to))
+    expect(new Set(steps.map((s) => s.from)).size).toBe(3)
+    for (const s of steps) expect(() => new Chess(s.fen)).not.toThrow()
+  })
+  it('works for Black too, and a plan of one move has no order to show (S11)', () => {
+    expect(layersFor({ fen: after('e4 e5 Nf3'), me: 'black', lang: 'en', traps: [] }).plan!.steps!.length).toBeGreaterThan(1)
+    const one = layersFor({ fen: '4k3/pppppppp/8/8/8/8/PPPPPPPP/4K2R w K - 0 1', me: 'white', lang: 'en', traps: [] }).plan!
+    expect(one.cue.arrows).toHaveLength(1)
+    expect(one.steps).toBeUndefined()
   })
   it('nothing to say of a position that cannot be read', () => {
     expect(layersFor({ fen: 'nonsense', me: 'white', lang: 'en', traps: [] })).toEqual({})

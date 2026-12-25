@@ -9,6 +9,9 @@ export interface LastMove {
   to: string
 }
 
+/** The order of a move in a plan, written on the square it goes to. */
+export interface StepMark { square: string; label: string; color: string }
+
 interface ChessBoardProps {
   fen: string
   orientation: 'white' | 'black'
@@ -37,6 +40,8 @@ interface ChessBoardProps {
   hideLabels?: boolean
   /** Draw a small disc in the bottom-right corner for the side to move (default: on for thumbnails). */
   showTurn?: boolean
+  /** Numbers over the squares: the order of the moves of a plan. */
+  steps?: StepMark[]
 }
 
 /** react-chessboard's arrow look, with our colour for the arrows the user draws. */
@@ -82,6 +87,7 @@ export default function ChessBoard({
   legalTargets,
   hideLabels,
   showTurn,
+  steps,
 }: ChessBoardProps) {
   const boardTheme = useSettingsStore((s) => s.boardTheme)
   const pieceTheme = useSettingsStore((s) => s.pieceTheme)
@@ -141,19 +147,30 @@ export default function ChessBoard({
       }}
     />
   )
-  if (!turn) return board
+  if (!turn && !steps?.length) return board
   // Who is to move: a small disc on the bottom-right corner, ringed in the opposite colour.
   return (
     <div className="relative">
       {board}
-      <span
+      {steps?.map(({ square, label, color }) => {
+        const file = square.charCodeAt(0) - 97
+        const rank = Number(square[1]) - 1
+        const [col, row] = orientation === 'white' ? [file, 7 - rank] : [7 - file, rank]
+        return (
+          <span key={`${square}-${label}`} data-testid="step-mark" className="pointer-events-none absolute z-30 flex h-[12.5%] w-[12.5%] items-start justify-end p-[0.4%]"
+            style={{ left: `${col * 12.5}%`, top: `${row * 12.5}%` }}>
+            <span className="flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-white px-0.5 text-xs font-bold leading-none text-white shadow" style={{ background: color }}>{label}</span>
+          </span>
+        )
+      })}
+      {turn && <span
         data-testid="turn-marker"
         data-turn={turn}
         title={turn === 'w' ? 'White to move' : 'Black to move'}
         className={`pointer-events-none absolute bottom-0.5 right-0.5 h-2.5 w-2.5 rounded-full border ${
           turn === 'w' ? 'border-black bg-white' : 'border-white bg-black'
         }`}
-      />
+      />}
     </div>
   )
 }

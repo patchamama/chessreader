@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import type { Lang } from '@chess-ebook/chess-shared'
 import { LinePlayer } from '../../../shared/chess/LinePlayer'
 import { playLine } from '../../../shared/chess/playLine'
@@ -14,10 +13,11 @@ const KIND_STYLE: Record<CandidateKind, string> = {
 }
 
 /** A move to consider: what it is for, what it risks, how it goes on (S2). */
-export function CandidateCard({ card, fen, lang, orientation, onCue, onPlay }: {
+export function CandidateCard({ card, fen, lang, orientation, onCue, onPlay, line, onLine }: {
   card: Candidate; fen: string; lang: Lang; orientation: 'white' | 'black'; onCue: (cue: CueBoard | null) => void; onPlay: () => void
+  /** The line is open (its moves are drawn on the board). */
+  line: boolean; onLine: () => void
 }) {
-  const [line, setLine] = useState(false)
   const t = COACH_TEXT[lang]
   const san = localSan(card.san, lang)
   const position = playLine(fen, [card.san]).positions[0]
@@ -35,7 +35,7 @@ export function CandidateCard({ card, fen, lang, orientation, onCue, onPlay }: {
           {card.trap ? t.ui.follow : t.ui.play(san)}
         </button>
         {card.line.length > 1 && (
-          <button type="button" aria-expanded={line} onClick={() => setLine(!line)} className="rounded-lg border border-[#d2dedb] px-3 py-1 font-semibold text-[#113a40] hover:bg-slate-50">
+          <button type="button" aria-expanded={line} onClick={onLine} className="rounded-lg border border-[#d2dedb] px-3 py-1 font-semibold text-[#113a40] hover:bg-slate-50">
             {line ? t.ui.hideLine : t.ui.line}
           </button>
         )}

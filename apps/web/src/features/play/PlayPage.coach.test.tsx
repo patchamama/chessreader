@@ -15,12 +15,13 @@ vi.mock('../library/commentdb/commentLookup', async (orig) => ({
 }))
 const SEEN = ['f3', 'c4', 'f7', 'a2', 'h2', 'h3']
 vi.mock('../../shared/chess/ChessBoard', () => ({
-  default: ({ fen, onSquareClick, arrows, customSquareStyles, hideLabels }: { fen: string; onSquareClick?: (s: string) => void; arrows?: { startSquare: string; endSquare: string }[]; customSquareStyles?: object; hideLabels?: boolean }) => hideLabels
+  default: ({ fen, onSquareClick, arrows, customSquareStyles, hideLabels, steps }: { steps?: { square: string; label: string }[]; fen: string; onSquareClick?: (s: string) => void; arrows?: { startSquare: string; endSquare: string }[]; customSquareStyles?: object; hideLabels?: boolean }) => hideLabels
     ? <div data-testid="thumb">{fen}</div>
     : (
       <div data-testid="board">
         {SEEN.map((s) => <button key={s} onClick={() => onSquareClick?.(s)}>sq-{s}</button>)}
         <span data-testid="board-arrows">{(arrows ?? []).map((a) => `${a.startSquare}${a.endSquare}`).join(',')}</span>
+        <span data-testid="board-steps">{(steps ?? []).map((s) => `${s.label}${s.square}`).join(',')}</span>
         <span data-testid="board-squares">{Object.keys(customSquareStyles ?? {}).sort().join(',')}</span>
       </div>
     ),
@@ -107,6 +108,28 @@ describe('the tutor board of the Play page', () => {
     expect(screen.getByTestId('board-arrows')).toHaveTextContent(/^c4f7,e8f7$/)
     fireEvent.mouseLeave(screen.getByTestId('layer-attack'))
     expect(screen.getByTestId('board-arrows').textContent!.split(',')).toHaveLength(5)
+  })
+  it('a plan of several moves is numbered on the board and in its line (S11)', async () => {
+    await open()
+    expect(screen.getByTestId('board-steps')).toHaveTextContent('1g1,2c3')
+    expect(screen.getByTestId('steps-plan')).toHaveTextContent('1. O-O2. Nc3')
+    fireEvent.click(screen.getByRole('button', { name: 'Plan' }))
+    expect(screen.getByTestId('board-steps')).toBeEmptyDOMElement()
+  })
+  it('seeing the line of a card draws my moves of it in order, one card at a time (S11)', async () => {
+    await open()
+    sq('f3')
+    const [trap, h3] = screen.getAllByTestId('candidate')
+    fireEvent.click(within(trap).getByRole('button', { name: 'See the line' }))
+    expect(screen.getByTestId('board-steps')).toHaveTextContent('1c3,2e5,3f7,4d5')
+    expect(screen.getByTestId('board-arrows')).toHaveTextContent('b1c3,f3e5,c4f7,c3d5')
+    fireEvent.click(within(h3).getByRole('button', { name: 'See the line' }))
+    // One move of mine only: an arrow without a number.
+    expect(screen.getByTestId('board-arrows')).toHaveTextContent(/^h2h3$/)
+    expect(screen.getByTestId('board-steps')).toBeEmptyDOMElement()
+    expect(within(trap).getByRole('button', { name: 'See the line' })).toBeInTheDocument()
+    fireEvent.click(within(h3).getByRole('button', { name: 'Hide the line' }))
+    expect(screen.getByTestId('board-steps')).toHaveTextContent('1g1,2c3')
   })
   it('choosing the trap plays its move and follows it; leaving the line says so (S2)', async () => {
     await open()

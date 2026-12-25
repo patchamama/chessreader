@@ -1,6 +1,7 @@
 import { Chess, type Color, type PieceSymbol, type Square } from 'chess.js'
 import { PIECE_VALUE, openingName, opportunities, type BoardCue, type CueRole, type Lang } from '@chess-ebook/chess-shared'
 import { trapContinuations, trapsAt, type Trap } from '../../training/traps'
+import { playLine, type LinePosition } from '../../../shared/chess/playLine'
 import { localSan } from '../pieceAnalysis'
 import { COACH_TEXT } from './coachText'
 
@@ -8,7 +9,12 @@ import { COACH_TEXT } from './coachText'
 export const LAYERS = ['danger', 'attack', 'trap', 'plan'] as const
 export type LayerId = (typeof LAYERS)[number]
 
-export interface LayerInfo { text: string; cue: BoardCue }
+export interface LayerInfo {
+  text: string
+  cue: BoardCue
+  /** The moves of a plan of more than one step, in their order. */
+  steps?: LinePosition[]
+}
 type Side = 'white' | 'black'
 interface Move { from: string; to: string }
 
@@ -96,14 +102,34 @@ function quietPlan(chess: Chess, me: Color): (Move & { kind: 'castle' | 'develop
   if (castle) return { kind: 'castle', from: castle.from, to: castle.to }
   const home = me === 'w' ? '1' : '8'
   const safe = (to: string) => chess.attackers(to as Square, other(me)).length === 0
-  const central = (to: string) => Math.abs(FILES.indexOf(to[0]) - 3.5) + Math.abs(Number(to[1]) - 4.5)
+  // Coming forward counts more than the file: a knight goes to f3 rather than e2.
+  const central = (to: string) => Math.abs(FILES.indexOf(to[0]) - 3.5) + 1.5 * Math.abs(Number(to[1]) - 4.5)
   const develop = moves
     .filter((m) => 'nb'.includes(m.piece) && m.from[1] === home && m.to[1] !== home && !m.captured && safe(m.to))
-    .sort((a, b) => Number(b.piece === 'n') - Number(a.piece === 'n') || central(a.to) - central(b.to))[0]
+    .sort((a, b) => Number(b.piece === 'n') - Number(a.piece === 'n') || central(a.to) - central(b.to)
+      // The king's side first: castling comes sooner.
+      || Number(b.from[0] > 'd') - Number(a.from[0] > 'd'))[0]
   if (develop) return { kind: 'develop', from: develop.from, to: develop.to }
   const pawnFiles = new Set(chess.board().flat().filter((p) => p?.type === 'p').map((p) => p!.square[0]))
   const file = moves.find((m) => m.piece === 'r' && !pawnFiles.has(m.to[0]) && pawnFiles.has(m.from[0]) && !m.captured && safe(m.to))
   return file ? { kind: 'file', from: file.from, to: file.to } : null
+}
+
+/** The quiet plan move by move, as if the opponent let it happen: what I would play next, and after that. */
+function quietSteps(chess: Chess, me: Color, max = 3): { kind: 'castle' | 'develop' | 'file'; step: LinePosition }[] {
+  const out: { kind: 'castle' | 'develop' | 'file'; step: LinePosition }[] = []
+  let now: Chess | null = chess
+  while (now && out.length < max) {
+    const next = quietPlan(now, me)
+    // The same piece moving again is not a new step of the plan.
+    if (!next || out.some(({ step }) => step.to === next.from)) break
+    const step: LinePosition | undefined = playLine(now.fen(), [`${next.from}${next.to}`]).positions[0]
+    if (!step) break
+    out.push({ kind: next.kind, step })
+    // After a check the opponent has to answer: the plan cannot just go on.
+    now = new Chess(step.fen).isCheck() ? null : read(flipped(step.fen))
+  }
+  return out
 }
 
 const title = (t: Trap, lang: Lang) => (lang === 'es' && t.titleEs ? t.titleEs : t.title)
@@ -155,8 +181,15 @@ export function layersFor({ fen, me, lang, traps }: { fen: string; me: Side; lan
     out.trap = { text: t.trapMine(localSan(step.san, lang), title(step.traps[0], lang)), cue: cue('trap', [[step.from, step.to, 'pawn']], [[step.to, 'pawn']]) }
   }
 
-  const plan = inCheck ? null : quietPlan(chess, mine)
-  if (plan) out.plan = { text: t.plan[plan.kind](name(plan.from), plan.to), cue: cue('plan', [[plan.from, plan.to, 'mention']], [[plan.to, 'mention']]) }
+  const plan = inCheck ? [] : quietSteps(chess, mine)
+  if (plan.length) {
+    const steps = plan.map((p) => p.step)
+    out.plan = {
+      text: t.plan[plan[0].kind](name(steps[0].from), steps[0].to),
+      cue: cue('plan', steps.map((s) => [s.from, s.to, 'mention']), steps.map((s) => [s.to, 'mention'])),
+      ...(steps.length > 1 ? { steps } : {}),
+    }
+  }
   return out
 }
 

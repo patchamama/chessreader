@@ -104,6 +104,7 @@ export function CoachPanel({ coach, fen, lang, orientation, myTurn, onCue, onPla
             <ul className="mt-2 flex flex-col gap-2">
               {cards.map((card) => (
                 <CandidateCard key={`${fen}-${card.san}`} card={card} fen={fen} lang={lang} orientation={orientation} onCue={onCue}
+                  line={coach.openLine === card.san} onLine={() => coach.toggleLine(card.san)}
                   onPlay={() => { if (card.trap) coach.followTrap(card.trap); onPlay(card.uci.slice(0, 2), card.uci.slice(2, 4), card.uci[4]) }} />
               ))}
             </ul>

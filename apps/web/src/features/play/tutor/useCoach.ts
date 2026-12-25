@@ -1,16 +1,20 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Chess, type Square } from 'chess.js'
 import { positionHash, winPercent, type BoardCue, type CueRole, type Lang } from '@chess-ebook/chess-shared'
-import { cuesToBoard } from '../../library/narration/cueStyles'
+import { playLine } from '../../../shared/chess/playLine'
+import { CUE_COLORS, cuesToBoard } from '../../library/narration/cueStyles'
 import type { Trap } from '../../training/traps'
 import type { PieceMove } from '../pieceAnalysis'
 import { AIDS, usePlayPrefs } from '../playPrefs'
 import { playAnalyse, usePlayStore } from '../playStore'
 import { findCandidates, type Candidate } from './candidates'
 import { coachQuestion, layersFor, LAYERS } from './coachPosition'
+import { stepMarks, type TutorBoard } from './stepMarks'
 
 /** Winning chances (0–100) a move must throw away to be held: a mistake or worse. */
 const BRAKE_LOSS = 20
+/** Moves of mine drawn from a card's line: more would cover the board. */
+const LINE_STEPS = 4
 
 export interface HeldMove { fen: string; from: string; to: string; promotion?: string; san: string; reply: string }
 export interface FollowedTrap { trap: Trap; ply: number; state: 'on' | 'off' | 'done' }
@@ -64,9 +68,10 @@ export function useCoach({ on, myTurn, lang, traps, scores }: {
 
   const [reply, setReply] = useState<{ fen: string; right: boolean } | null>(null)
   const [shown, setShown] = useState<string | null>(null)
+  const [lineOf, setLineOf] = useState<{ fen: string; san: string } | null>(null)
   const [held, setHeld] = useState<HeldMove | null>(null)
   const [follow, setFollow] = useState<{ trap: Trap; from: string; off?: string } | null>(null)
-  useEffect(() => { asked.current = null; setReply(null); setShown(null); setHeld(null); setFollow(null) }, [gameId])
+  useEffect(() => { asked.current = null; setReply(null); setShown(null); setLineOf(null); setHeld(null); setFollow(null) }, [gameId])
 
   const answer = reply?.fen === fen ? (reply.right ? 'right' : 'wrong') : null
   const asking = aids.includes('question') && !!question && answer !== 'right' && shown !== fen
@@ -109,7 +114,7 @@ export function useCoach({ on, myTurn, lang, traps, scores }: {
     following = { trap: follow.trap, ply, state: ply === follow.trap.sans.length ? 'done' : ply < 0 && fen !== follow.from ? 'off' : 'on' }
   }
 
-  const board = useMemo(() => {
+  const board = useMemo((): TutorBoard => {
     const cues: BoardCue[] = LAYERS.filter((id) => activeLayers.includes(id)).flatMap((id) => (layers[id] ? [layers[id].cue] : []))
     if (active && question) {
       if (aids.includes('zone')) cues.push(cueOf('zone', [], question.zone.map((s) => [s, 'mention'])))
@@ -119,11 +124,12 @@ export function useCoach({ on, myTurn, lang, traps, scores }: {
       const { uci } = best[0]
       cues.push(cueOf('move', [[uci.slice(0, 2), uci.slice(2, 4), 'good']], [[uci.slice(2, 4), 'good']]))
     }
-    return cuesToBoard(cues)
+    const plan = activeLayers.includes('plan') ? layers.plan?.steps : undefined
+    return { ...cuesToBoard(cues), steps: stepMarks(plan ?? [], CUE_COLORS.mention) }
   }, [active, activeLayers, layers, aids, question, best])
 
   /** The answer to a held blunder, on the position after it. */
-  const heldBoard = useMemo(() => {
+  const heldBoard = useMemo((): TutorBoard | null => {
     if (!heldNow) return null
     const after = new Chess(heldNow.fen)
     after.move({ from: heldNow.from, to: heldNow.to, promotion: heldNow.promotion ?? 'q' })
@@ -131,11 +137,22 @@ export function useCoach({ on, myTurn, lang, traps, scores }: {
     return cuesToBoard([cueOf('held', [[heldNow.from, heldNow.to, 'mention'], [r.from, r.to, 'bad']], [[r.to, 'bad']])])
   }, [heldNow])
 
+  const openLine = open && lineOf?.fen === fen ? lineOf.san : null
+  /** My moves of the line of the open card, numbered: the plan of that card. */
+  const lineBoard = useMemo((): TutorBoard | null => {
+    const card = openLine ? cards?.find((c) => c.san === openLine) : undefined
+    if (!card) return null
+    const mine = playLine(fen, card.line).positions.filter((_, i) => i % 2 === 0).slice(0, LINE_STEPS)
+    const role: CueRole = card.trap ? 'pawn' : 'good'
+    return { ...cuesToBoard([cueOf('line', mine.map((m) => [m.from, m.to, role]), mine.map((m) => [m.to, role]))]), steps: stepMarks(mine, CUE_COLORS[role]) }
+  }, [openLine, cards, fen])
+
   return {
-    question, answer, asking, open, cards, best: best[0] ?? null, layers, board: heldBoard ?? board, held: heldNow, following,
+    question, answer, asking, open, cards, best: best[0] ?? null, layers, board: heldBoard ?? lineBoard ?? board, openLine, held: heldNow, following,
     touch, hold,
     release: () => setHeld(null),
     show: () => setShown(fen),
+    toggleLine: (san: string) => setLineOf(openLine === san ? null : { fen, san }),
     followTrap: (trap: Trap) => setFollow({ trap, from: fen }),
     allAids: AIDS.every((a) => aids.includes(a)),
   }

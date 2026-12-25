@@ -1,16 +1,19 @@
 import type { Lang } from '@chess-ebook/chess-shared'
-import { CUE_COLORS, type CueBoard, cuesToBoard } from '../../library/narration/cueStyles'
+import { CUE_COLORS, cuesToBoard } from '../../library/narration/cueStyles'
 import { usePlayPrefs } from '../playPrefs'
 import { LAYERS, type LayerId, type LayerInfo } from './coachPosition'
 import { COACH_TEXT } from './coachText'
+import { HoverMove } from './HoverMove'
+import { stepMarks, type TutorBoard } from './stepMarks'
 import { TutorText } from './TutorText'
+import { localSan } from '../pieceAnalysis'
 
 /** Each layer in the colour of its arrows. */
 const COLOR: Record<LayerId, string> = { danger: CUE_COLORS.target, attack: CUE_COLORS.dubious, trap: CUE_COLORS.pawn, plan: CUE_COLORS.mention }
 
 /** The layers of the board, one or several at once, and what each one says (S1). */
 export function LayerBar({ layers, fen, lang, orientation, onCue }: {
-  layers: Partial<Record<LayerId, LayerInfo>>; fen: string; lang: Lang; orientation: 'white' | 'black'; onCue: (cue: CueBoard | null) => void
+  layers: Partial<Record<LayerId, LayerInfo>>; fen: string; lang: Lang; orientation: 'white' | 'black'; onCue: (cue: TutorBoard | null) => void
 }) {
   const active = usePlayPrefs((s) => s.layers)
   const set = usePlayPrefs((s) => s.set)
@@ -38,7 +41,20 @@ export function LayerBar({ layers, fen, lang, orientation, onCue }: {
           {lines.map((id) => (
             <li key={id} className="flex gap-2 rounded-md bg-white px-2 py-1">
               <span aria-hidden="true" className="mt-1.5 h-2 w-2 shrink-0 rounded-full" style={{ background: COLOR[id] }} />
-              <TutorText text={layers[id]!.text} fen={fen} lang={lang} orientation={orientation} onCue={onCue} lineCue={cuesToBoard([layers[id]!.cue])} testId={`layer-${id}`} />
+              <div>
+                <TutorText text={layers[id]!.text} fen={fen} lang={lang} orientation={orientation} onCue={onCue} testId={`layer-${id}`}
+                  lineCue={{ ...cuesToBoard([layers[id]!.cue]), steps: stepMarks(layers[id]!.steps ?? [], COLOR[id]) }} />
+                {layers[id]!.steps && (
+                  <p className="mt-0.5">
+                    <span data-testid={`steps-${id}`}>
+                      {layers[id]!.steps!.map((s, i) => (
+                        <span key={s.from + s.to} className="mr-2 whitespace-nowrap"><strong style={{ color: COLOR[id] }}>{i + 1}.</strong> <HoverMove position={s} orientation={orientation} className="font-semibold">{localSan(s.san, lang)}</HoverMove></span>
+                      ))}
+                    </span>
+                    <span className="text-slate-600">{t.ui.ifAllowed}</span>
+                  </p>
+                )}
+              </div>
             </li>
           ))}
         </ul>

@@ -22,7 +22,7 @@ interface Texts {
   risk: { best: string; close: string; cost: (pawns: string) => string; trap: (pawns: string) => string }
   ui: {
     coach: string; yourTurn: string; waiting: string; thinking: string; aids: string; aid: Record<'question' | 'zone' | 'arrow' | 'move', string>; all: string
-    layersLabel: string; cards: string; hidden: string; show: string; play: (san: string) => string; follow: string; line: string; hideLine: string; theMove: string
+    layersLabel: string; ifAllowed: string; cards: string; hidden: string; show: string; play: (san: string) => string; follow: string; line: string; hideLine: string; theMove: string
     brakeTitle: string; brakeText: (san: string, reply: string) => string; brakeBack: string; brakeGo: string; brakeOption: string
     trapOn: (name: string) => string; trapOff: (name: string) => string; trapDone: (name: string) => string
     history: string; inline: string; rows: string; review: string; better: string; more: string
@@ -70,7 +70,7 @@ export const COACH_TEXT: Record<Lang, Texts> = {
     ui: {
       coach: 'Coach', yourTurn: 'Your turn', waiting: 'The opponent is thinking. What would you play in their place?', thinking: 'Looking for moves worth considering…',
       aids: 'Help on the board: one, several or all four', aid: { question: 'Question', zone: 'Area', arrow: 'Arrow', move: 'Move' }, all: 'All 4',
-      layersLabel: 'Board layers', cards: 'Moves to consider', hidden: 'They appear when you answer, so that you think first.', show: 'Show them now', play: (m) => `Play ${m}`, follow: 'Follow this plan', line: 'See the line', hideLine: 'Hide the line', theMove: 'The move:',
+      layersLabel: 'Board layers', ifAllowed: 'if the opponent allows it', cards: 'Moves to consider', hidden: 'They appear when you answer, so that you think first.', show: 'Show them now', play: (m) => `Play ${m}`, follow: 'Follow this plan', line: 'See the line', hideLine: 'Hide the line', theMove: 'The move:',
       brakeTitle: 'Wait. Did you see what this move allows?', brakeText: (m, r) => `After ${m} the opponent has ${r}, and you lose a lot.`, brakeBack: 'Take it back', brakeGo: 'Play it anyway', brakeOption: 'Warn me before a blunder',
       trapOn: (n) => `Following the trap: ${n}`, trapOff: (n) => `The game left the trap ${n}. New plan, no regrets.`, trapDone: (n) => `Trap complete: ${n}`,
       history: 'Moves', inline: 'In line', rows: 'By move', review: 'Your key moments', better: 'Better was', more: 'More about the position',
@@ -108,7 +108,7 @@ export const COACH_TEXT: Record<Lang, Texts> = {
     ui: {
       coach: 'Entrenador', yourTurn: 'Tu turno', waiting: 'El rival está pensando. ¿Qué jugarías en su lugar?', thinking: 'Buscando jugadas para considerar…',
       aids: 'Ayudas en el tablero: activa una, varias o las cuatro', aid: { question: 'Pregunta', zone: 'Zona', arrow: 'Flecha', move: 'Jugada' }, all: 'Las 4',
-      layersLabel: 'Capas del tablero', cards: 'Jugadas para considerar', hidden: 'Aparecen cuando respondas. Así primero piensas tú.', show: 'Mostrarlas ya', play: (m) => `Jugar ${m}`, follow: 'Seguir este plan', line: 'Ver línea', hideLine: 'Ocultar línea', theMove: 'La jugada:',
+      layersLabel: 'Capas del tablero', ifAllowed: 'si el rival lo permite', cards: 'Jugadas para considerar', hidden: 'Aparecen cuando respondas. Así primero piensas tú.', show: 'Mostrarlas ya', play: (m) => `Jugar ${m}`, follow: 'Seguir este plan', line: 'Ver línea', hideLine: 'Ocultar línea', theMove: 'La jugada:',
       brakeTitle: 'Espera. ¿Viste qué deja esta jugada?', brakeText: (m, r) => `Tras ${m} el rival tiene ${r} y pierdes mucho.`, brakeBack: 'Rehacer la jugada', brakeGo: 'Jugarla igual', brakeOption: 'Avisarme antes de un error grave',
       trapOn: (n) => `Siguiendo la celada: ${n}`, trapOff: (n) => `La partida salió de la celada ${n}. Cambia de plan sin apego.`, trapDone: (n) => `Celada completa: ${n}`,
       history: 'Jugadas', inline: 'En línea', rows: 'Por jugada', review: 'Tus momentos clave', better: 'Mejor era', more: 'Más sobre la posición',
@@ -146,7 +146,7 @@ export const COACH_TEXT: Record<Lang, Texts> = {
     ui: {
       coach: 'Coach', yourTurn: 'Du bist am Zug', waiting: 'Der Gegner denkt. Was würdest du an seiner Stelle spielen?', thinking: 'Suche interessante Züge…',
       aids: 'Hilfen auf dem Brett: eine, mehrere oder alle vier', aid: { question: 'Frage', zone: 'Bereich', arrow: 'Pfeil', move: 'Zug' }, all: 'Alle 4',
-      layersLabel: 'Ebenen des Bretts', cards: 'Züge zum Abwägen', hidden: 'Sie erscheinen, wenn du antwortest. So denkst du zuerst.', show: 'Jetzt zeigen', play: (m) => `${m} spielen`, follow: 'Diesem Plan folgen', line: 'Variante zeigen', hideLine: 'Variante ausblenden', theMove: 'Der Zug:',
+      layersLabel: 'Ebenen des Bretts', ifAllowed: 'wenn der Gegner es zulässt', cards: 'Züge zum Abwägen', hidden: 'Sie erscheinen, wenn du antwortest. So denkst du zuerst.', show: 'Jetzt zeigen', play: (m) => `${m} spielen`, follow: 'Diesem Plan folgen', line: 'Variante zeigen', hideLine: 'Variante ausblenden', theMove: 'Der Zug:',
       brakeTitle: 'Warte. Hast du gesehen, was dieser Zug zulässt?', brakeText: (m, r) => `Nach ${m} hat der Gegner ${r}, und du verlierst viel.`, brakeBack: 'Zug zurücknehmen', brakeGo: 'Trotzdem spielen', brakeOption: 'Vor einem groben Fehler warnen',
       trapOn: (n) => `Du folgst der Falle: ${n}`, trapOff: (n) => `Die Partie hat die Falle ${n} verlassen. Neuer Plan.`, trapDone: (n) => `Falle vollendet: ${n}`,
       history: 'Züge', inline: 'In einer Zeile', rows: 'Pro Zug', review: 'Deine Schlüsselmomente', better: 'Besser war', more: 'Mehr zur Stellung',
