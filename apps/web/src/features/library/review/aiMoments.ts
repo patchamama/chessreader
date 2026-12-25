@@ -1,14 +1,21 @@
 import { Chess } from 'chess.js'
-import { coachGame, motifText, reviewGame, spokenMotifs, type GameReview, type PlyInput } from '@chess-ebook/chess-shared'
+import {
+  boardWords, coachGame, falseClaims, longFactText, longView, motifText, moveEffects, numberLine, openingName, pickMoments, reviewGame, spokenMotifs,
+  type BoardClaim, type GameReview, type LongFact, type PlyInput,
+} from '@chess-ebook/chess-shared'
 import type { LlmRequest, LlmResult } from '../../../shared/llm'
 import { langName, moveKeys } from '../../comments/commentPrompts'
 import {
-  describeEnding, describePattern, materialByPly, momentFacts, moverScoreText, verdictWords,
+  describeEnding, describePattern, lineOutcome, materialByPly, momentFacts, moverScoreText, verdictWords,
   type MomentFacts, type PlayedStep,
 } from './momentFacts'
-import { commentedGameText, type CommentOptions } from './recommentGame'
-import { analyseGame } from './reviewEngine'
+import { commentedGameText, playersOf, type CommentOptions } from './recommentGame'
+import { openingPractice } from './openingPractice'
+import { analyseGame, type AnalysePosition } from './reviewEngine'
 import { reviewEngine } from './reviewStore'
+import { CLAIM_KINDS } from '@chess-ebook/chess-shared'
+import { AUDIENCE_STYLE, DEFAULT_AUDIENCE, type Audience } from './audience'
+import { findTrap } from './traps'
 
 /**
  * AI commentary of the key moments of a game (S5). The engine finds the
@@ -31,8 +38,22 @@ const LENGTH: Record<1 | 2 | 3, string> = {
   3: 'Write at most three sentences: the idea of the move, the reason seen on the board (which piece, which square, which weakness), and, when the moment teaches one, a rule to take away for other games.',
 }
 
+/** The same for a chosen audience: stronger readers get room for a line and its evaluation. */
+const AUDIENCE_LENGTH: Record<Audience, string> = {
+  beginner: 'Write one or two short sentences.',
+  club: 'Write two or three sentences: the idea of the move, the reason seen on the board, and what follows from it.',
+  fm: 'Write two or three dense sentences.',
+  im: 'Write two to four dense sentences.',
+  gm: 'Write one to four sentences, no more than the point needs.',
+}
+
 /** Longest comment accepted (characters). */
 const MAX_COMMENT = 600
+
+const NO_FIGURES = 'Never write engine figures (+1.5, −9 points, mate in 1 as a score) nor speak of "the evaluation", "the engine", "the material count" or "the facts": say who stands better in words.'
+
+const JSON_ONLY = 'Answer with JSON only, exactly {"comment": "<the remark>"}, and nothing else.'
+const TAKE_AWAY = ' When there is something to take away, end with a short rule that serves in other games, tied to this position, not a generality.'
 
 export const MOMENT_COMMENT_SYSTEM = [
   'You are a chess teacher going through a game with a club player. You write one short remark about a key moment of it, for a chess book.',
@@ -40,11 +61,12 @@ export const MOMENT_COMMENT_SYSTEM = [
   'Say what the move means: when a piece is sacrificed, say what it buys; when it is a blunder, say what it gives away; when material is won, how.',
   'A sacrifice is judged over the whole exchange sequence that the key move opens (the group of plies given), comparing the material and the evaluation at its start with those at its end, never over one move: a piece may be offered with a quiet move and taken at once, and the result shows only some plies later.',
   'Terms, to be used only when the facts name them: a forced move is a reply with no real choice (the only legal move, or the only way out of a check); a forcing move is a check, a capture or a threat that limits the replies; zugzwang is a position where every move worsens the position of the side to move; sacrificing the exchange is giving a rook for a minor piece; a queen sacrifice gives the queen for less.',
-  'Speak as a person at the board, in plain and lively words. Explain the cause, not the result: name the piece that does the work, the weak square or the undefended piece that makes the move possible, and why the natural reply does not help. After an error, say what the player probably wanted and what they overlooked. When there is something to take away, end with a short rule that serves in other games, tied to this position, not a generality.',
-  'Never write engine figures (+1.5, −9 points, mate in 1 as a score) nor speak of "the evaluation", "the engine", "the material count" or "the facts": say who stands better in words. The side that moved is the one named in "Side to move": do not swap the colours.',
+  'Speak as a person at the board, in plain and lively words. Explain the cause, not the result: name the piece that does the work, the weak square or the undefended piece that makes the move possible, and why the natural reply does not help. After an error, say what the player probably wanted and what they overlooked.' + TAKE_AWAY,
+  NO_FIGURES + ' The side that moved is the one named in "Side to move": do not swap the colours.',
   'The verified findings were checked against the board: build on the one that explains the moment best and leave out the rest.',
+  'When a long view is given it is true of the rest of this game: use it as a master who knows how the game went ("remember this pawn", "this square will decide"), naming the move only when it helps. When a natural move that fails is given, warn of it and show the refutation. Write about the one thing asked for; do not list everything.',
   'Use only the facts given. Never invent moves, evaluations, material figures or variations that are not in the facts.',
-  'Answer with JSON only, exactly {"comment": "<the remark>"}, and nothing else.',
+  JSON_ONLY,
 ].join('\n')
 
 const SCHEMA = {
@@ -53,6 +75,39 @@ const SCHEMA = {
   required: ['comment'],
   additionalProperties: false,
 }
+
+/** With an audience the model also lists what it says about the board, so each point can be looked up. */
+const CLAIMS_SCHEMA = {
+  type: 'object',
+  properties: {
+    comment: { type: 'string' },
+    claims: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: { kind: { type: 'string', enum: CLAIM_KINDS }, a: { type: 'string' }, b: { type: 'string' } },
+        required: ['kind', 'a', 'b'],
+        additionalProperties: false,
+      },
+    },
+  },
+  required: ['comment', 'claims'],
+  additionalProperties: false,
+}
+const CLAIMS_JSON = [
+  'Answer with JSON only: {"comment": "<the remark>", "claims": [{"kind": "...", "a": "<square>", "b": "<square>"}]}.',
+  'In claims list EVERY statement of the remark about the board: attacks (the piece on a attacks b), defends (the piece on a guards b), controls (the piece on a controls the empty square b), pinned (the piece on a is pinned to the piece on b), undefended (nothing guards the piece on a; b is ""), open-file (a is the file letter; b is ""). They are looked up on the board and a false one rejects the remark, so say only what the board and the effects given show.',
+].join('\n')
+
+/** How a book talks: said once for every audience. */
+const VOICE = [
+  'Speak as Kasparov or Bronstein do in their books: judge the move, say what it is for, look ahead to what it leads to, compare it with what else could be played. Do not describe what everyone can see.',
+  'If the verdict hardly changes, the move is sound: never call it an error, a loss of time or a concession.',
+  'Do not begin with the number of the move or by repeating its notation, and vary how the remarks begin. No headings or labels, no "Rule:" and no moral unless one is asked for.',
+  'Do not explain why a player did something unless the board shows it.',
+].join(' ')
+/** Colours as a book names them. */
+const COLOURS: Record<string, string> = { es: 'Call the players "las blancas" and "las negras", never "el blanco" or "el negro".', de: 'Call the players "Weiß" and "Schwarz".' }
 
 const sideName = (c: 'white' | 'black') => (c === 'white' ? 'White' : 'Black')
 const PIECE = { p: 'a pawn', n: 'a knight', b: 'a bishop', r: 'a rook', q: 'a queen' }
@@ -77,6 +132,9 @@ export function momentFactsText(f: MomentFacts): string {
     `Engine evaluation for ${who} (the side that moved): before the move ${f.evalBeforeText}, after it ${f.evalAfterText}.`,
     `Material before the move: White ${f.materialBefore.white}, Black ${f.materialBefore.black} (${who} lead: ${f.leadBefore >= 0 ? '+' : '−'}${Math.abs(f.leadBefore)}); after it: White ${f.materialAfter.white}, Black ${f.materialAfter.black}.`,
   ]
+  if (f.board) lines.push(`The board before the move: ${f.board}`)
+  if (f.effects?.length) lines.push(`What the move does: ${f.effects.join(' ')}`)
+  if (f.theory) lines.push(`Opening practice: ${f.theory}`)
   const g = f.group
   const lead = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0')
   lines.push(
@@ -94,6 +152,15 @@ export function momentFactsText(f: MomentFacts): string {
   lines.push(`Outcome: ${describeEnding(f.ending)}.`)
   lines.push(f.patterns.length ? `Detected pattern: ${f.patterns.map(describePattern).join(' ')}` : 'Detected pattern: none (a key move of the game by evaluation).')
   if (f.insights?.length) lines.push(`Verified findings: ${f.insights.join(' ')}`)
+  const outcome = f.best && f.best.san.replace(/[+#!?]+$/, '') !== played ? lineOutcome(f.fen, f.best.line, f.color) : null
+  if (outcome) lines.push(`What the better line achieves: ${outcome}.`)
+  if (f.trap) {
+    const refuted = numberLine([f.trap.san, ...f.trap.line], f.moveNumber, f.color)
+    lines.push(`Natural move that fails: ${f.trap.san}. It looks good because it takes material, but: ${refuted}, and ${f.trap.verdict}.`)
+  }
+  if (f.long?.length) lines.push(`Long view, true of the rest of this game: ${f.long.join(' ')}`)
+  if (f.examples?.length) lines.push(`How annotators explained similar positions of other games (for the kind of idea only; their moves and pieces are not in this position): ${f.examples.map((e) => `"${e}"`).join(' ')}`)
+  if (f.focus) lines.push(`Write about: ${f.focus}`)
   return lines.join('\n')
 }
 
@@ -103,23 +170,30 @@ export interface MomentPromptOptions {
   level: 1 | 2 | 3
   /** The remarks already written for this game. */
   said?: string[]
+  /** Who it is written for; without it, the plain remark of the chosen level. */
+  audience?: Audience
 }
 
 /** The request for the remark of one key moment. */
 export function momentCommentPrompt(facts: MomentFacts, options: MomentPromptOptions): LlmRequest {
   const letters = PIECE_LETTERS[options.lang] ?? PIECE_LETTERS.en
+  const style = options.audience && AUDIENCE_STYLE[options.audience]
   return {
     system: [
-      MOMENT_COMMENT_SYSTEM,
-      `Write the remark in ${langName(options.lang)}. ${LENGTH[options.level]}`,
+      ...(style ? [
+        MOMENT_COMMENT_SYSTEM.replace(JSON_ONLY, CLAIMS_JSON).replace(TAKE_AWAY, '')
+          .replace(NO_FIGURES, style.figures ? 'Engine figures may be written when they carry the point (+0.8).' : NO_FIGURES),
+        VOICE, ...(COLOURS[options.lang] ? [COLOURS[options.lang]] : []), style.brief,
+      ] : [MOMENT_COMMENT_SYSTEM]),
+      `Write the remark in ${langName(options.lang)}. ${options.audience && options.level > 1 ? AUDIENCE_LENGTH[options.audience] : LENGTH[options.level]}`,
       `Write every move you mention in the piece letters of ${langName(options.lang)}: ${letters}. Outside a move, write the name of the piece, never its letter. Mention only moves listed in the facts.`,
     ].join('\n'),
     messages: [{
       role: 'user',
       text: momentFactsText(facts) + (options.said?.length ? `\nAlready said in this game (do not repeat it): ${options.said.map((s) => `"${s}"`).join(' ')}` : ''),
     }],
-    json: { schema: SCHEMA },
-    maxTokens: 600,
+    json: { schema: style ? CLAIMS_SCHEMA : SCHEMA },
+    maxTokens: style ? 1000 : 600,
   }
 }
 
@@ -131,6 +205,58 @@ export function parseMomentComment(answer: string): string {
   const comment = value && typeof value === 'object' ? (value as { comment?: unknown }).comment : undefined
   if (typeof comment !== 'string' || !comment.trim()) throw new Error('The model gave an empty comment.')
   return comment.trim()
+}
+
+/** Piece letters of the target language, by English letter. */
+const LOCAL: Record<string, Record<string, string>> = {
+  es: { K: 'R', Q: 'D', R: 'T', B: 'A', N: 'C' },
+  de: { K: 'K', Q: 'D', R: 'T', B: 'L', N: 'S' },
+}
+const MOVE_TAIL = '(?=[a-h]?[1-8]?x?[a-h][1-8])'
+
+/**
+ * Models slip English letters into a Spanish or German remark ("Bd5+"). Q, B
+ * and N are no piece there, so they are put right; a Spanish R is only taken
+ * for a rook when every other move of the remark is written in English.
+ */
+export function localLetters(text: string, lang: string): string {
+  const map = LOCAL[lang]
+  const letters = [...text.matchAll(new RegExp(`(?<![A-Za-z])([A-Z])${MOVE_TAIL}`, 'g'))].map((m) => m[1])
+  const own = map ? new Set(Object.values(map)) : new Set<string>()
+  if (!map || !letters.some((l) => map[l] && !own.has(l))) return text
+  const english = letters.every((l) => map[l])
+  return text.replace(new RegExp(`(?<![A-Za-z])([KQRBN])${MOVE_TAIL}`, 'g'), (l) => (own.has(l) && !english ? l : map[l]))
+}
+
+/** The statements about the board that come with the remark; [] when there are none to read. */
+export function parseClaims(answer: string): BoardClaim[] {
+  try {
+    const value = JSON.parse(answer.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '')) as { claims?: unknown }
+    return Array.isArray(value.claims) ? value.claims.filter((c): c is BoardClaim => !!c && typeof (c as BoardClaim).kind === 'string' && typeof (c as BoardClaim).a === 'string') : []
+  } catch {
+    return []
+  }
+}
+
+/** The boards a remark may speak of: before and after the move, and along the lines given. */
+function boardsOf(f: MomentFacts): string[] {
+  const out = new Set([f.fen, f.fenAfter])
+  const lines = [f.played.map((s) => s.label.replace(/^\d+\.+/, '')), f.best?.line ?? [], f.second?.line ?? [], f.trap ? [f.trap.san, ...f.trap.line] : []]
+  for (const line of lines) {
+    const chess = new Chess(f.fen)
+    for (const san of line) {
+      try { chess.move(san.replace(/[!?]+$/, '')) } catch { break }
+      out.add(chess.fen())
+    }
+  }
+  return [...out]
+}
+
+const claimText = (c: BoardClaim) => {
+  if (c.kind === 'open-file') return `the ${c.a[0]}-file is not open`
+  if (c.kind === 'undefended') return `${c.a} is defended`
+  if (c.kind === 'pinned') return `the piece on ${c.a} is not pinned to ${c.b}`
+  return `the piece on ${c.a} does not ${c.kind.slice(0, -1)} ${c.b}`
 }
 
 const MOVE_PIECE = 'KQRBNSLTDACF♔♕♖♗♘♙♚♛♜♝♞♟'
@@ -155,7 +281,7 @@ function placedPieces(f: MomentFacts): Set<string> {
   const add = (chess: Chess) => {
     for (const row of chess.board()) for (const sq of row) if (sq) out.add(sq.type + sq.square)
   }
-  const lines = [f.played.map((s) => s.label.replace(/^\d+\.+/, '')), f.best?.line ?? [], f.second?.line ?? []]
+  const lines = [f.played.map((s) => s.label.replace(/^\d+\.+/, '')), f.best?.line ?? [], f.second?.line ?? [], f.trap ? [f.trap.san, ...f.trap.line] : []]
   for (const line of lines) {
     const chess = new Chess(f.fen)
     add(chess)
@@ -164,6 +290,7 @@ function placedPieces(f: MomentFacts): Set<string> {
       add(chess)
     }
   }
+  for (const place of f.longPlaces ?? []) out.add(place)
   return out
 }
 
@@ -172,13 +299,15 @@ function placedPieces(f: MomentFacts): Set<string> {
  * mentions only moves of the facts (in any language's letters), gives no engine
  * figure and names pieces only where they stand in the position or the lines.
  */
-export function validateMomentComment(facts: MomentFacts, comment: string, lang = 'en'): string[] {
+export function validateMomentComment(facts: MomentFacts, comment: string, lang = 'en', audience?: Audience): string[] {
+  const style = audience && AUDIENCE_STYLE[audience]
   const text = comment.trim()
   if (!text) return ['the comment is empty']
   const problems: string[] = []
-  if (text.length > MAX_COMMENT) problems.push(`the comment is too long (${text.length} characters)`)
+  if (text.length > (style?.maxChars ?? MAX_COMMENT)) problems.push(`the comment is too long (${text.length} characters)`)
 
-  const factsText = momentFactsText(facts)
+  // The examples come from other games: their moves are not of this position.
+  const factsText = momentFactsText({ ...facts, examples: undefined })
   const allowed = new Set(moveKeys(factsText))
   for (const m of text.matchAll(MOVE_TEXT)) {
     const key = moveKeys(m[0])[0]
@@ -187,7 +316,7 @@ export function validateMomentComment(facts: MomentFacts, comment: string, lang 
     if (/^p[a-h][1-8]$/.test(key) && !/\d\s*(?:\.+|…)\s*$/.test(text.slice(0, m.index))) continue
     problems.push(`move not in the facts: ${m[0]}`)
   }
-  for (const [n] of text.matchAll(FIGURE)) problems.push(`engine figure: ${n} (say it in words)`)
+  if (!style?.figures) for (const [n] of text.matchAll(FIGURE)) problems.push(`engine figure: ${n} (say it in words)`)
   if (lang !== 'en') {
     for (const [, letter] of text.matchAll(LONE_LETTER)) problems.push(`a piece written as a lone letter: ${letter} (write its name)`)
     const english = /\b(?:White|Black)(?:'s)?\b/.exec(text)
@@ -220,8 +349,9 @@ export async function writeMomentComment(
     let comment = ''
     let problems: string[]
     try {
-      comment = parseMomentComment(answer.text)
-      problems = validateMomentComment(facts, comment, options.lang)
+      comment = localLetters(parseMomentComment(answer.text), options.lang)
+      problems = validateMomentComment(facts, comment, options.lang, options.audience)
+      if (options.audience) problems.push(...falseClaims(boardsOf(facts), parseClaims(answer.text)).map((c) => `false on the board: ${claimText(c)}`))
     } catch (error) {
       problems = [(error as Error).message]
     }
@@ -236,6 +366,146 @@ export async function writeMomentComment(
       ],
     })
   }
+}
+
+/** The one thing worth saying about the move: remarks that try to say everything say nothing. */
+export function remarkFocus(f: MomentFacts, quality: string | null | undefined, long: LongFact[]): string {
+  const sacrifice = f.patterns.find((p) => p.kind === 'sacrifice')
+  if (sacrifice) return 'the sacrifice: what is given, what it buys, and why it cannot simply be declined or returned.'
+  if (quality === 'blunder' || quality === 'mistake') return 'the error: what the player wanted, what they overlooked, and what the better move did. End with one short piece of advice for a player who meets a similar position.'
+  if (f.patterns.some((p) => p.kind === 'mating-attack')) return 'the attack on the king: which pieces take part and why the defenders come too late.'
+  if (f.trap) return 'the trap: the natural move that fails and why, and in one short sentence how to notice it in time.'
+  if (quality === 'dubious') return 'the small concession: what it gives the opponent in the long run, and what was more useful.'
+  const top = long[0]
+  if (top?.kind === 'route' || top?.kind === 'pawn-march') return 'the plan: where the piece or pawn is heading and what it will do there.'
+  if (top && top.weight >= 4) return 'the long term: the weakness, square, file or piece that will matter later, as it stands on the board now.'
+  if (f.patterns.length) return 'the exchanges: what is traded, what stays on the board and whom that suits.'
+  if (f.theory) return 'the opening: the idea of the move in this opening, and how usual it is among masters.'
+  return 'the purpose of the move: the plan behind it and what the opponent would like to do about it.'
+}
+
+/** A fact about the same pawn, square or piece is told once in a game. */
+const longKey = (f: LongFact) => `${f.kind}${f.side}${f.squares[0]}${f.later?.ply ?? ''}`
+
+export interface GameRemarksArgs {
+  plies: PlyInput[]
+  review: GameReview
+  complete: (request: LlmRequest) => Promise<LlmResult>
+  lang: string
+  level: 1 | 2 | 3
+  audience?: Audience
+  white?: string | null
+  black?: string | null
+  /** The engine, to check whether the natural moves fail; without it no traps are told. */
+  analyse?: AnalysePosition
+  depth?: number
+  /** What masters play in the opening position before the move at `index`. */
+  theory?: (plies: PlyInput[], index: number) => Promise<string | undefined>
+  /** What annotators said of positions like this one. */
+  similar?: (facts: MomentFacts) => Promise<string[]>
+  onProgress?: (done: number, total: number) => void
+  signal?: AbortSignal
+}
+
+/** Requests in flight at once: the remarks of a game come sooner, and a local server is not flooded. */
+const LANES = 3
+/** Opening practice is worth asking for up to here. */
+const THEORY_PLIES = 24
+
+/**
+ * The remarks of a whole game: the moves worth stopping at, each told from its
+ * own facts and about one thing, then a short opening paragraph.
+ */
+export async function writeGameRemarks(args: GameRemarksArgs): Promise<{ remarks: Record<number, string>; intro?: string }> {
+  const { plies, review, complete, lang, level, signal, onProgress } = args
+  const audience = args.audience ?? DEFAULT_AUDIENCE
+  const style = AUDIENCE_STYLE[audience]
+  const moments = pickMoments(plies, review, { share: style.share })
+  const materials = materialByPly(plies)
+  const coach = coachGame(plies, review, { focus: 'both', level: 3, lang: 'en' }).remarks
+  const told = new Set<string>()
+  // The long view is shared out first, in the order of the game: each fact at the first moment that shows it.
+  const jobs = moments.map((i) => {
+    const long = longView(plies, i, 8).filter((f) => !told.has(longKey(f))).slice(0, 2)
+    long.forEach((f) => told.add(longKey(f)))
+    return { i, long }
+  })
+  const remarks: Record<number, string> = {}
+  let next = 0
+  let done = 0
+  const cut = (line?: { san: string; line: string[] }) => line && { ...line, line: line.line.slice(0, style.linePlies) }
+  const lane = async () => {
+    while (next < jobs.length) {
+      const { i, long } = jobs[next++]
+      if (signal?.aborted) throw aborted()
+      const base = momentFacts(plies, i, { materials })
+      try {
+        const trap = args.analyse ? await findTrap(plies[i], args.analyse, args.depth ?? 14, style.linePlies) : undefined
+        const facts: MomentFacts = {
+          ...base, best: cut(base.best), second: base.second && { ...base.second, line: base.second.line.slice(0, style.linePlies) },
+          board: boardWords(base.fen), effects: moveEffects(base.fen, base.san),
+          insights: momentInsights(plies, review, coach, i),
+          long: long.map((f) => longFactText(f, 'en')),
+          longPlaces: long.flatMap((f) => (f.piece ? f.squares.map((s) => `${f.piece}${s}`) : [])),
+          ...(trap ? { trap } : {}),
+        }
+        if (args.theory && i < THEORY_PLIES) facts.theory = await args.theory(plies, i).catch(() => undefined)
+        facts.focus = remarkFocus(facts, review.moves[i].quality, long)
+        if (args.similar) facts.examples = await args.similar(facts).catch(() => [])
+        const said = Object.keys(remarks).map(Number).sort((a, b) => b - a).filter((p) => p <= i).slice(0, 4).map((p) => remarks[p])
+        const comment = await writeMomentComment(facts, { lang, level, audience, said }, complete)
+        if (comment) remarks[i + 1] = comment
+      } catch {
+        // The template remark stays; only a stop ends the run.
+        if (signal?.aborted) throw aborted()
+      }
+      onProgress?.(++done, jobs.length + 1)
+    }
+  }
+  await Promise.all(Array.from({ length: LANES }, lane))
+  if (signal?.aborted) throw aborted()
+  const intro = Object.keys(remarks).length ? await writeIntro(args, audience, remarks).catch(() => undefined) : undefined
+  onProgress?.(jobs.length + 1, jobs.length + 1)
+  return { remarks, ...(intro ? { intro } : {}) }
+}
+
+/** The request for the opening paragraph: the remarks already written are its only source. */
+export function introPrompt(args: Pick<GameRemarksArgs, 'plies' | 'review' | 'lang' | 'white' | 'black'>, audience: Audience, remarks: Record<number, string>): LlmRequest {
+  const { plies, review, lang } = args
+  const last = plies[plies.length - 1]
+  const opening = openingName(plies.map((p) => p.san), 'en')
+  const label = (n: number) => `${plies[n - 1].moveNumber}${plies[n - 1].color === 'white' ? '.' : '...'}${plies[n - 1].san}`
+  const facts = [
+    `White: ${args.white ?? 'unknown'}; Black: ${args.black ?? 'unknown'}.`,
+    opening ? `Opening: ${opening}.` : '',
+    `The game has ${last.moveNumber} moves; at the end ${last.san.includes('#') ? `${last.color === 'white' ? 'White' : 'Black'} gives mate` : verdictWords(last.after)}.`,
+    `Accuracy: White ${Math.round(review.white.accuracy)}%, Black ${Math.round(review.black.accuracy)}%.`,
+    'The remarks of the game, in order:',
+    ...Object.keys(remarks).map(Number).sort((a, b) => a - b).map((n) => `${label(n)}: ${remarks[n]}`),
+  ].filter(Boolean).join('\n')
+  return {
+    system: [
+      'You open the commentary of a chess game in a book: two or three sentences that tell what the fight is about and when it is decided, and one last sentence with the lesson to take away.',
+      VOICE, ...(COLOURS[lang] ? [COLOURS[lang]] : []),
+      'Use only what the remarks say. No engine figures, no players, dates or events that are not given. Name at most two moves.',
+      AUDIENCE_STYLE[audience].brief,
+      `Write in ${langName(lang)}, with its piece letters: ${PIECE_LETTERS[lang] ?? PIECE_LETTERS.en}. Never call a player by a piece letter.`,
+      'Answer with JSON only, exactly {"comment": "<the paragraph>"}.',
+    ].join('\n'),
+    messages: [{ role: 'user', text: facts }],
+    json: { schema: SCHEMA },
+    maxTokens: 700,
+  }
+}
+
+/** What the game is about and what it teaches, told before the first move. */
+async function writeIntro(args: GameRemarksArgs, audience: Audience, remarks: Record<number, string>): Promise<string | undefined> {
+  const { plies, lang } = args
+  const answer = await args.complete(introPrompt(args, audience, remarks))
+  const text = localLetters(parseMomentComment(answer.text), lang).replace(/[{}()[\]]/g, '')
+  const known = new Set(moveKeys(`${plies.map((p) => p.san).join(' ')} ${Object.values(remarks).join(' ')}`))
+  const invented = moveKeys(text).some((k) => !known.has(k) && !/^p[a-h][1-8]$/.test(k))
+  return invented || text.length > 1200 ? undefined : text
 }
 
 export interface CommentGameWithAiArgs {
@@ -261,26 +531,13 @@ export async function commentGameWithAi(args: CommentGameWithAiArgs): Promise<st
   const { games, gameIndex, text, options, complete, onProgress, signal } = args
   const plies = await analyseGame(games[gameIndex].tree, reviewEngine(options.sfUrl), { depth: options.depth, onProgress, signal })
   const review = reviewGame(plies)
-  const keyIds = new Set(review.keyMoments.map((k) => k.nodeId))
-  const moments = plies.map((p, i) => ({ p, i })).filter(({ p }) => keyIds.has(p.nodeId) || p.san.includes('#'))
-  const materials = materialByPly(plies)
   const positions = plies.length + 1
-  const total = positions + moments.length
-  const coach = coachGame(plies, review, { focus: 'both', level: 3, lang: 'en' }).remarks
-  const remarks: Record<number, string> = {}
-  let done = 0
-  for (const { i } of moments) {
-    if (signal?.aborted) throw aborted()
-    const facts = { ...momentFacts(plies, i, { materials }), insights: momentInsights(plies, review, coach, i) }
-    try {
-      const comment = await writeMomentComment(facts, { lang: options.lang, level: options.level, said: Object.values(remarks).slice(-4) }, complete)
-      if (comment) remarks[i + 1] = comment
-    } catch {
-      // The template remark stays; only a stop ends the run.
-      if (signal?.aborted) throw aborted()
-    }
-    onProgress?.(positions + ++done, total)
-  }
+  const { white, black } = playersOf(games, gameIndex, text)
+  const { remarks, intro } = await writeGameRemarks({
+    plies, review, complete, lang: options.lang, level: options.level, audience: options.audience, white, black, signal,
+    analyse: reviewEngine(options.sfUrl), depth: options.depth, theory: openingPractice(options.lichessToken || undefined),
+    onProgress: (done, total) => onProgress?.(positions + done, positions + total),
+  })
   if (signal?.aborted) throw aborted()
-  return commentedGameText({ plies, review }, games, gameIndex, text, options, remarks)
+  return commentedGameText({ plies, review }, games, gameIndex, text, options, remarks, intro)
 }

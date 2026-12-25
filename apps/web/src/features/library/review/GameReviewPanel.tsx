@@ -15,7 +15,9 @@ import { textToChapters } from '../utils/textToChapters'
 import { saveBoardMemory } from '../store/boardMemory'
 import { saveProgress } from '../store/readingStore'
 import { analyseGame } from './reviewEngine'
-import { commentWithModel, configuredModel } from './aiCommentary'
+import { writeGameRemarks } from './aiMoments'
+import { AUDIENCES, type Audience } from './audience'
+import { openingPractice } from './openingPractice'
 import { lichessOpening } from '../../gamesearch/sources'
 import { reviewEngine, summarise, useReviewStore } from './reviewStore'
 import { downloadAnnotated, type ExportFormat } from './export/annotatedExport'
@@ -23,6 +25,13 @@ import { lichessImportGame } from '../../../shared/lichess/lichessImport'
 import { hasCommentSource } from '../commentdb/commentLookup'
 import { humanCommentsWithLinks, type LinkedHumanComment } from './humanCommentLinks'
 import { withBusy } from '../../../shared/layout/busyStore'
+
+/** The readers the AI commentary can be written for. */
+const AUDIENCE_NAMES: Record<Lang, Record<Audience, string>> = {
+  en: { beginner: 'Beginner (under 1400)', club: 'Club player (under 2000)', fm: 'FIDE master', im: 'International master', gm: 'Grandmaster' },
+  es: { beginner: 'Principiante (menos de 1400)', club: 'Jugador de club (menos de 2000)', fm: 'Maestro FIDE', im: 'Maestro internacional', gm: 'Gran maestro' },
+  de: { beginner: 'Anfänger (unter 1400)', club: 'Vereinsspieler (unter 2000)', fm: 'FIDE-Meister', im: 'Internationaler Meister', gm: 'Großmeister' },
+}
 
 interface GameReviewPanelProps {
   games: RecognizedGame[]
@@ -39,7 +48,8 @@ const T: Record<Lang, Record<string, string>> = {
     better: 'Better was', follow: 'There followed', level: 'Commentary level', l1: '1 · marks only', l2: '2 · remarks and better lines',
     l3: '3 · tactics, opening and summary', open: 'Open annotated game', download: 'Download', downloadFormat: 'Download format', chapter: 'This chapter', book: 'Whole book',
     games: 'games', depth: 'Depth', brilliant: 'brilliant', good: 'very good', dubious: 'inaccuracies', mistake: 'mistakes', blunder: 'blunders',
-    ai: 'Comment with a language model', aiBusy: 'Writing commentary…', aiSetup: 'To comment with a language model, set its provider, key and model in Settings.',
+    ai: 'Comment with a language model', aiBusy: 'Writing commentary…', audience: 'Written for', aiNone: 'The model wrote no usable remark for this game. Try again or choose another model.',
+    aiSetup: 'To comment with a language model, set its provider, key and model in Settings.',
     layout: 'Layout', inline: 'Remarks in braces', split: 'A line per remark', paragraphs: 'Paragraph after the moves', diagrams: 'Diagrams at key moments', evalUnder: 'Evaluation under diagrams', diagramHere: 'Diagram at this move', diagramsChosen: 'chosen diagrams',
     coach: 'Coach review: what went well and badly', focus: 'Focus on', focusBoth: 'Both sides',
     players: 'Players are read from PGN tags, from lines "White: … / Black: …" or from a heading "White – Black".',
@@ -51,7 +61,8 @@ const T: Record<Lang, Record<string, string>> = {
     better: 'Era mejor', follow: 'Siguió', level: 'Nivel de comentario', l1: '1 · solo signos', l2: '2 · comentarios y líneas mejores',
     l3: '3 · táctica, apertura y resumen', open: 'Abrir la partida comentada', download: 'Descargar', downloadFormat: 'Formato de descarga', chapter: 'Este capítulo', book: 'Todo el libro',
     games: 'partidas', depth: 'Profundidad', brilliant: 'brillantes', good: 'muy buenas', dubious: 'imprecisiones', mistake: 'errores', blunder: 'errores graves',
-    ai: 'Comentar con un modelo de lenguaje', aiBusy: 'Escribiendo comentarios…', aiSetup: 'Para comentar con un modelo de lenguaje, configura proveedor, clave y modelo en Ajustes.',
+    ai: 'Comentar con un modelo de lenguaje', aiBusy: 'Escribiendo comentarios…', audience: 'Escrito para', aiNone: 'El modelo no escribió ningún comentario válido para esta partida. Vuelve a intentarlo o elige otro modelo.',
+    aiSetup: 'Para comentar con un modelo de lenguaje, configura proveedor, clave y modelo en Ajustes.',
     layout: 'Formato', inline: 'Comentarios entre llaves', split: 'Una línea por comentario', paragraphs: 'Párrafo tras las jugadas', diagrams: 'Diagramas en momentos clave', evalUnder: 'Evaluación bajo los diagramas', diagramHere: 'Diagrama en esta jugada', diagramsChosen: 'diagramas elegidos',
     coach: 'Revisión del maestro: qué hice bien y mal', focus: 'Enfocar en', focusBoth: 'Ambos bandos',
     players: 'Los jugadores se leen de las etiquetas PGN, de líneas "Blancas: … / Negras: …" o de un encabezado "Blancas – Negras".',
@@ -63,7 +74,8 @@ const T: Record<Lang, Record<string, string>> = {
     better: 'Besser war', follow: 'Es folgte', level: 'Kommentarstufe', l1: '1 · nur Zeichen', l2: '2 · Anmerkungen und bessere Varianten',
     l3: '3 · Taktik, Eröffnung und Zusammenfassung', open: 'Kommentierte Partie öffnen', download: 'Herunterladen', downloadFormat: 'Download-Format', chapter: 'Dieses Kapitel', book: 'Ganzes Buch',
     games: 'Partien', depth: 'Tiefe', brilliant: 'glänzend', good: 'sehr gut', dubious: 'Ungenauigkeiten', mistake: 'Fehler', blunder: 'grobe Fehler',
-    ai: 'Mit einem Sprachmodell kommentieren', aiBusy: 'Kommentar wird geschrieben…', aiSetup: 'Zum Kommentieren mit einem Sprachmodell Anbieter, Schlüssel und Modell in den Einstellungen festlegen.',
+    ai: 'Mit einem Sprachmodell kommentieren', aiBusy: 'Kommentar wird geschrieben…', audience: 'Geschrieben für', aiNone: 'Das Modell hat keine brauchbare Anmerkung geschrieben. Versuche es erneut oder wähle ein anderes Modell.',
+    aiSetup: 'Zum Kommentieren mit einem Sprachmodell Anbieter, Schlüssel und Modell in den Einstellungen festlegen.',
     layout: 'Layout', inline: 'Anmerkungen in Klammern', split: 'Eine Zeile pro Anmerkung', paragraphs: 'Absatz nach den Zügen', diagrams: 'Diagramme an Schlüsselstellen', evalUnder: 'Bewertung unter Diagrammen', diagramHere: 'Diagramm bei diesem Zug', diagramsChosen: 'gewählte Diagramme',
     coach: 'Trainer-Analyse: was gut und schlecht war', focus: 'Fokus auf', focusBoth: 'Beide Seiten',
     players: 'Die Spieler werden aus PGN-Tags, aus Zeilen "Weiß: … / Schwarz: …" oder aus einer Überschrift "Weiß – Schwarz" gelesen.',
@@ -116,7 +128,11 @@ export function GameReviewPanel({ games, text, bookId, chapter }: GameReviewPane
   const [lichessBusy, setLichessBusy] = useState(false)
   const [lichessError, setLichessError] = useState<string | null>(null)
   // Any configured model, Ollama (no key) included (llm-assistant-round S1).
-  const aiReady = useLlm().available
+  const llm = useLlm()
+  const aiReady = llm.available
+  const audience = useSettingsStore((s) => s.commentAudience)
+  const lichessToken = useSettingsStore((s) => s.lichessToken)
+  const [aiProgress, setAiProgress] = useState<{ done: number; total: number } | null>(null)
   const abort = useRef<AbortController | null>(null)
   useEffect(() => () => abort.current?.abort(), [])
 
@@ -297,20 +313,29 @@ export function GameReviewPanel({ games, text, bookId, chapter }: GameReviewPane
   }
 
   async function openAiAnnotated() {
-    const model = configuredModel()
-    if (!reviewed || !model) return
+    if (!reviewed || !aiReady) return
+    abort.current?.abort()
+    const ctrl = new AbortController()
+    abort.current = ctrl
     setAiBusy(true)
     setAiError(null)
     try {
       const names = players.white && players.black ? `${players.white} – ${players.black}` : `${t.white} – ${t.black}`
-      const annotated = await commentWithModel(model, { plies: reviewed.plies, review: reviewed.review, lang, white: players.white, black: players.black, layout, diagrams })
+      const { remarks, intro } = await writeGameRemarks({
+        plies: reviewed.plies, review: reviewed.review, complete: llm.complete, lang, level: 3, audience,
+        white: players.white, black: players.black, analyse: reviewEngine(sfUrl), depth, theory: openingPractice(lichessToken || undefined),
+        onProgress: (done, total) => setAiProgress({ done, total }), signal: ctrl.signal,
+      })
+      if (Object.keys(remarks).length === 0) throw new Error(t.aiNone)
+      const annotated = annotateGame(reviewed.plies, reviewed.review, { level: 2, lang, white: players.white, black: players.black, remarks, intro, layout, diagrams })
       const { title, chapters } = textToChapters(annotated, `${names} (${t.ai.toLowerCase()})`)
       openBook(title, chapters)
       navigate(`/read/${EXTERNAL_BOOK_ID}`)
     } catch (e) {
-      setAiError(e instanceof Error ? e.message : String(e))
+      if (!ctrl.signal.aborted) setAiError(e instanceof Error ? e.message : String(e))
     } finally {
       setAiBusy(false)
+      setAiProgress(null)
     }
   }
 
@@ -511,8 +536,15 @@ export function GameReviewPanel({ games, text, bookId, chapter }: GameReviewPane
               </select>
             </label>
             <button className={button} onClick={openCoach}>🎓 {t.coach}</button>
+            <label className="flex items-center gap-1 text-[11px] text-slate-700">
+              {t.audience}
+              <select aria-label={t.audience} value={audience} onChange={(e) => setSettings({ commentAudience: e.target.value as Audience })}
+                className="rounded border border-slate-300 bg-white px-1 py-0.5">
+                {AUDIENCES.map((a) => <option key={a} value={a}>{AUDIENCE_NAMES[lang][a]}</option>)}
+              </select>
+            </label>
             <button className={button} onClick={() => void openAiAnnotated()} disabled={!aiReady || aiBusy} title={aiReady ? undefined : t.aiSetup}>
-              {aiBusy ? t.aiBusy : `✨ ${t.ai}`}
+              {aiBusy ? `${t.aiBusy}${aiProgress ? ` ${aiProgress.done}/${aiProgress.total}` : ''}` : `✨ ${t.ai}`}
             </button>
           </div>
           {!aiReady && <p className="mt-1 text-[11px] text-slate-500">{t.aiSetup}</p>}

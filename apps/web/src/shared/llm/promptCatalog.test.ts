@@ -9,7 +9,7 @@ describe('PROMPT_CATALOG', () => {
 
   it('covers the known situations', () => {
     const ids = PROMPT_CATALOG.map((e) => e.id)
-    for (const id of ['comment-universal', 'comment-translate', 'game-translate', 'narration-actions', 'image-fen', 'game-commentary', 'wrong-move-rank']) {
+    for (const id of ['comment-universal', 'comment-translate', 'game-translate', 'narration-actions', 'image-fen', 'game-commentary', 'game-intro', 'wrong-move-rank']) {
       expect(ids).toContain(id)
     }
   })

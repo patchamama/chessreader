@@ -54,7 +54,10 @@ function parseSan(san: string): ParsedSan {
   if (/^O-O(-O)?$/.test(core)) return { piece: 'K', dest: null, capture: false, hint: '', castle: core };
   const m = /^([KQRBN])?([a-h]?[1-8]?)(x)?([a-h][1-8])(?:=[QRBN])?$/.exec(core);
   if (!m) return { piece: '?', dest: null, capture: false, hint: '', castle: null };
-  return { piece: m[1] ?? 'P', dest: m[4], capture: !!m[3], hint: m[2] ?? '', castle: null };
+  // There is one king, so its move never says where it comes from: a Spanish
+  // "R4f2" (king) was meant for the English rook.
+  const piece = m[1] === 'K' && m[2] ? 'R' : m[1] ?? 'P';
+  return { piece, dest: m[4], capture: !!m[3], hint: m[2] ?? '', castle: null };
 }
 
 /** How much a legal candidate resembles the written move (0 = unrelated). */

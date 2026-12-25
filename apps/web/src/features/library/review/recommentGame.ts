@@ -6,6 +6,7 @@ import { hasCommentSource } from '../commentdb/commentLookup'
 import { gameLineRange } from '../utils/gameRewrite'
 import { humanCommentsWithLinks, withCommentAlternatives, type LinkedHumanComment } from './humanCommentLinks'
 import { matchChapterLetters } from './regenerateNotation'
+import type { Audience } from './audience'
 import { analyseGame } from './reviewEngine'
 import { reviewEngine, useReviewStore } from './reviewStore'
 
@@ -15,12 +16,16 @@ type AnnotateOptions = Parameters<typeof annotateGame>[2]
 export interface CommentOptions {
   lang: Lang
   level: 1 | 2 | 3
+  /** Who the AI writes for (Settings); the template commentary goes by the level. */
+  audience?: Audience
   layout: AnnotateOptions['layout']
   diagrams: AnnotateOptions['diagrams']
   /** Borrow the remarks of the books on the same positions (Settings, and a database to ask). */
   humanComments: boolean
   depth: number
   sfUrl: string
+  /** Lichess token (Settings), for the masters database when it asks for one. */
+  lichessToken?: string
 }
 
 /** The options the review panel shows selected right now (level, layout, diagrams, evaluation, book remarks). */
@@ -34,8 +39,8 @@ export function commentOptionsFromPanel(): CommentOptions {
     ? { key: s.commentDiagrams, at: diagramAt, eval: s.commentDiagramEval, engine, depth: s.reviewDepth }
     : undefined
   return {
-    lang: s.language, level, layout: s.commentLayout, diagrams,
-    humanComments: s.humanComments && hasCommentSource(), depth: s.reviewDepth, sfUrl: version.url,
+    lang: s.language, level, audience: s.commentAudience, layout: s.commentLayout, diagrams,
+    humanComments: s.humanComments && hasCommentSource(), depth: s.reviewDepth, sfUrl: version.url, lichessToken: s.lichessToken,
   }
 }
 
@@ -57,6 +62,8 @@ export async function commentedGameText(
   options: Omit<CommentOptions, 'depth' | 'sfUrl'>,
   /** Remarks written elsewhere (the AI), per ply (1-based): they replace the template wording of that move. */
   remarks?: Record<number, string>,
+  /** An opening paragraph for the game (the AI). */
+  intro?: string,
 ): Promise<string> {
   const game = games[index]
   const players = playersOf(games, index, text)
@@ -71,7 +78,7 @@ export async function commentedGameText(
     : undefined
   const annotated = annotateGame(reviewed.plies, reviewed.review, {
     level: options.level, lang: options.lang, white: players.white, black: players.black,
-    layout: options.layout, diagrams, ...(human ? { human } : {}), ...(remarks ? { remarks } : {}),
+    layout: options.layout, diagrams, ...(human ? { human } : {}), ...(remarks ? { remarks } : {}), ...(intro ? { intro } : {}),
   })
   const { start, end } = gameLineRange(text, game)
   // The annotated text opens with a title line: the chapter already names the game.

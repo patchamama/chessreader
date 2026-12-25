@@ -209,6 +209,39 @@ export interface MomentFacts {
   patterns: MomentPattern[]
   /** What the app's own detectors found in the move, as sentences checked against the board. */
   insights?: string[]
+  /** The board in words, and what the move does on it. */
+  board?: string
+  effects?: string[]
+  /** What masters play in this opening position. */
+  theory?: string
+  /** What the move means for the rest of the game, read off the later positions, as sentences. */
+  long?: string[]
+  /** The pieces and squares those sentences name ("nd5"): true later, if not yet. */
+  longPlaces?: string[]
+  /** The natural move that fails here, with the line that refutes it (SAN). */
+  trap?: { san: string; line: string[]; verdict: string }
+  /** The one thing the remark should be about. */
+  focus?: string
+  /** How annotators spoke of positions like this one. */
+  examples?: string[]
+}
+
+/** What a line leads to, in words: mate, material won or lost, or nothing yet. */
+export function lineOutcome(fen: string, line: string[], color: Color): string | null {
+  const chess = new Chess(fen)
+  for (const san of line) {
+    try { chess.move(strip(san)) } catch { break }
+  }
+  if (chess.isCheckmate()) return `${chess.turn() === 'w' ? 'Black' : 'White'} gives mate`
+  // In the middle of an exchange the count means nothing yet.
+  if (/x/.test(line[line.length - 1] ?? '')) return null
+  const s = sign(color)
+  const a = materialOf(fen)
+  const b = materialOf(chess.fen())
+  const net = s * ((b.white - b.black) - (a.white - a.black))
+  if (Math.abs(net) < 1) return null
+  const who = net > 0 ? color : color === 'white' ? 'black' : 'white'
+  return `${who === 'white' ? 'White' : 'Black'} comes out ${Math.abs(net)} ${Math.abs(net) === 1 ? 'pawn' : 'points of material'} better`
 }
 
 const label = (p: PlyInput) => `${p.moveNumber}${p.color === 'white' ? '.' : '...'}${p.san}`

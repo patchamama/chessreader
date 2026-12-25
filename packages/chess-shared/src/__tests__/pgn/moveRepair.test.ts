@@ -8,6 +8,11 @@ const OPERA =
   'e4 e5 Nf3 d6 d4 Bg4 dxe5 Bxf3 Qxf3 dxe5 Bc4 Nf6 Qb3 Qe7 Nc3 c6 Bg5 b5 Nxb5 cxb5 Bxb5+ Nbd7 O-O-O Rd8 Rxd7 Rxd7 Rd1 Qe6 Bxd7+ Nxd7 Qb8+ Nxb8 Rd8#'.split(' ')
 
 describe('sanSimilarity', () => {
+  it('reads a king with an origin ("K4f2", from a Spanish "R4f2") as the rook it must be', () => {
+    expect(sanSimilarity('K4f2', 'R4f2')).toBeGreaterThan(sanSimilarity('K4f2', 'Kf2'))
+    expect(sanSimilarity('Kf2', 'Kf2')).toBeGreaterThan(sanSimilarity('Kf2', 'Rf2'))
+  })
+
   it('ranks a neighbouring square of the same piece above an unrelated move', () => {
     expect(sanSimilarity('Bc5', 'Bc4')).toBeGreaterThan(sanSimilarity('Bc5', 'Nc3'))
     expect(sanSimilarity('Bc5', 'a3')).toBeLessThan(3)

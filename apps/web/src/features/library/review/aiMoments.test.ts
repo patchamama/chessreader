@@ -1,7 +1,7 @@
-import { afterEach, describe, expect, it } from 'vitest'
-import { recognizeGames } from '@chess-ebook/chess-shared'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { recognizeGames, reviewGame } from '@chess-ebook/chess-shared'
 import type { LlmRequest } from '../../../shared/llm'
-import { commentGameWithAi, momentCommentPrompt, momentFactsText, parseMomentComment, validateMomentComment, MOMENT_COMMENT_SYSTEM } from './aiMoments'
+import { commentGameWithAi, localLetters, momentCommentPrompt, momentFactsText, parseClaims, parseMomentComment, validateMomentComment, writeGameRemarks, MOMENT_COMMENT_SYSTEM } from './aiMoments'
 import { momentFacts } from './momentFacts'
 import { recommentGame, type CommentOptions } from './recommentGame'
 import { setReviewEngine } from './reviewStore'
@@ -14,7 +14,9 @@ const OPTIONS: CommentOptions = { lang: 'en', level: 2, layout: 'paragraphs', di
 /** White's evaluation of the position after k plies of the game. */
 const WHITE_CP: Record<number, number> = { 11: 180, 12: 190, 13: 200, 14: 210, 15: 210, 16: 220, 17: 230, 18: 240 }
 
-afterEach(() => setReviewEngine(null))
+// The masters database is never asked for real.
+beforeEach(() => vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status: 401 }))))
+afterEach(() => { setReviewEngine(null); vi.unstubAllGlobals() })
 
 /** A fake engine: scores by the position's number of moves played (no real engine). */
 function fakeEngine(cps: Record<number, number> = WHITE_CP) {
@@ -155,7 +157,7 @@ describe('commentGameWithAi (S5)', () => {
     expect(body).toContain('Nxf7 gives a knight for a pawn, but the attack on the king makes up for it.')
     expect(requests.length).toBeGreaterThan(0)
     expect(requests.every((r) => r.json)).toBe(true)
-    const sac = requests.find((r) => r.messages[0].text.includes('6.Nxf7'))!
+    const sac = requests.find((r) => r.messages[0].text.includes('Move played: 6.Nxf7'))!
     expect(sac.messages[0].text).toContain('sacrifice of a minor piece (a knight for a pawn)')
     // the layout of the existing flow: the moves are still written
     expect(body).toContain('6. Nxf7')
@@ -229,5 +231,55 @@ describe('commentGameWithAi (S5)', () => {
     expect(a).toBe(b)
     expect(request('x').messages).toHaveLength(1)
     expect(momentFactsText).toBeTypeOf('function')
+  })
+})
+
+describe('writeGameRemarks for a chosen reader (S4)', () => {
+  const plies = buildPlies(SANS, flat(SANS.length, 0, { 11: { cp: 150 }, 12: { cp: 180 } }))
+  const review = reviewGame(plies)
+  const base = { plies, review, lang: 'en', level: 3 as const }
+
+  it('comments more moves for a club player than for a grandmaster, each briefed for its reader', async () => {
+    const asked: Record<string, LlmRequest[]> = { club: [], gm: [] }
+    for (const audience of ['club', 'gm'] as const) {
+      await writeGameRemarks({ ...base, audience, complete: async (r) => { asked[audience].push(r); return { text: '{"comment": "White looks at f7.", "claims": []}', model: 'fake' } } })
+    }
+    expect(asked.club.length).toBeGreaterThan(asked.gm.length)
+    expect(asked.club[0].system).toContain('under 2000')
+    expect(asked.gm[0].system).toContain('grandmaster')
+    expect(asked.club[0].messages[0].text).toContain('The board before the move: White:')
+  })
+
+  it('asks again when the remark claims something false on the board, and drops it if it insists', async () => {
+    const texts: string[] = []
+    const { remarks } = await writeGameRemarks({ ...base, audience: 'club', complete: async (r) => {
+      texts.push(r.messages.map((m) => m.text).join('\n'))
+      return { text: '{"comment": "The rook rules the board.", "claims": [{"kind": "attacks", "a": "a1", "b": "h8"}]}', model: 'fake' }
+    } })
+    expect(texts.some((t) => t.includes('the piece on a1 does not attack h8'))).toBe(true)
+    expect(remarks).toEqual({})
+  })
+
+  it('opens the game with a paragraph written from its remarks', async () => {
+    const { intro } = await writeGameRemarks({ ...base, audience: 'club', complete: async (r) => ({
+      text: r.system!.startsWith('You open') ? '{"comment": "The fight is about f7."}' : '{"comment": "White looks at f7.", "claims": []}', model: 'fake' }) })
+    expect(intro).toBe('The fight is about f7.')
+  })
+
+  it('reads no claims from an answer without them', () => {
+    expect(parseClaims('{"comment": "x"}')).toEqual([])
+    expect(parseClaims('not json')).toEqual([])
+  })
+})
+
+describe('localLetters', () => {
+  it('puts English letters right in a Spanish or German remark', () => {
+    expect(localLetters('El jaque Bd5+ obliga a Kf8 y luego Rxb2.', 'es')).toBe('El jaque Ad5+ obliga a Rf8 y luego Txb2.')
+    expect(localLetters('Nach Nf3 folgt Bxe5.', 'de')).toBe('Nach Sf3 folgt Lxe5.')
+  })
+  it('leaves a remark already in its language alone, and a king among mixed letters', () => {
+    expect(localLetters('Tras Rf8 llega Txb2.', 'es')).toBe('Tras Rf8 llega Txb2.')
+    expect(localLetters('Tras Rf8 llega Txb2 y Bd5.', 'es')).toBe('Tras Rf8 llega Txb2 y Ad5.')
+    expect(localLetters('Nf3 and Bd5', 'en')).toBe('Nf3 and Bd5')
   })
 })

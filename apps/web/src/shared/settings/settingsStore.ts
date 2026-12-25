@@ -181,6 +181,8 @@ export interface AppSettings {
   narrationMovePause: number
   /** How an annotated game is written: remarks in braces, lines split at each remark, or runs of moves followed by a paragraph. */
   commentLayout: 'inline' | 'split' | 'paragraphs'
+  /** Who the AI commentary is written for: a beginner, a club player (under 2000), a FIDE, international or grandmaster. */
+  commentAudience: 'beginner' | 'club' | 'fm' | 'im' | 'gm'
   /** Diagrams in an annotated game at its key moments, with the engine evaluation under them. */
   commentDiagrams: boolean
   commentDiagramEval: boolean
@@ -318,6 +320,7 @@ const DEFAULT: AppSettings = {
   lichessToken: '',
   lichessPlayToken: '',
   commentLayout: 'split',
+  commentAudience: 'club',
   autoscroll: true,
   debugActions: isDevMode(),
   narrationMovePause: 0,

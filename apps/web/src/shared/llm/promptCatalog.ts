@@ -1,9 +1,9 @@
-import { buildCommentaryRequest, type GameReview, type PlyInput } from '@chess-ebook/chess-shared'
+import { boardWords, moveEffects, reviewGame } from '@chess-ebook/chess-shared'
 import { translateGamePrompt, translatePrompt, universalPrompt, type PromptComment } from '../../features/comments/commentPrompts'
 import { actionsPrompt } from '../../features/library/narration/actionsAi'
 import { describePrompt, fenPrompt, redrawPrompt } from '../../features/library/imageAi/prompts'
 import { RANK_SYSTEM, rankPrompt } from '../../features/library/wrongMove/wrongMove'
-import { momentCommentPrompt } from '../../features/library/review/aiMoments'
+import { introPrompt, momentCommentPrompt } from '../../features/library/review/aiMoments'
 import { momentFacts } from '../../features/library/review/momentFacts'
 import { buildPlies, flat } from '../../features/library/review/testPlies'
 import { PARAGRAPH_EDIT_SYSTEM } from '../../features/library/edit/paragraphPrompt'
@@ -33,15 +33,7 @@ const SAMPLE_IMAGE = 'data:image/png;base64,<image of the figure>'
 
 const TEXT_ANSWER = '{"text": "<the new comment>"}'
 
-function sampleCommentary(): LlmRequest {
-  const plies = [{ nodeId: '1', san: 'e4', color: 'white', moveNumber: 1, from: 'e2', to: 'e4', fenBefore: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', fenAfter: 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1' }] as unknown as PlyInput[]
-  const review = {
-    moves: [{ nodeId: '1', san: 'e4', color: 'white', moveNumber: 1, winBefore: 50, winAfter: 52, loss: 0, accuracy: 100, motifs: [] }],
-    white: { accuracy: 100 }, black: { accuracy: 100 }, keyMoments: [],
-  } as unknown as GameReview
-  const r = buildCommentaryRequest(plies, review, { lang: 'en', white: 'White player', black: 'Black player' })
-  return { system: r.system, messages: [{ role: 'user', text: r.user }], json: true }
-}
+const SAMPLE_PLIES = buildPlies(['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Nf6', 'Ng5', 'd5', 'exd5', 'Nxd5'], flat(10, 20))
 
 const ENTRIES: PromptEntry[] = [
   { id: 'comment-universal', group: 'Comments database', title: 'Make a comment universal',
@@ -60,7 +52,7 @@ const ENTRIES: PromptEntry[] = [
   { id: 'moment-comment', group: 'Game review', title: 'Comment a key moment of a game (AI)',
     situation: 'Sent once per key moment when you ask the AI to comment the key moments of a game: the engine lines, the material of each side and the sacrifices are given to it as facts.',
     answer: '{"comment": "<1-3 sentences in the chosen language>"}',
-    build: () => momentCommentPrompt(momentFacts(buildPlies(['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Nf6', 'Ng5', 'd5', 'exd5', 'Nxd5'], flat(10, 20)), 6), { lang: 'en', level: 2 }) },
+    build: () => momentCommentPrompt(momentFacts(SAMPLE_PLIES, 6), { lang: 'en', level: 2 }) },
   { id: 'paragraph-edit', group: 'Editing', title: 'Suggest a corrected paragraph',
     situation: 'Sent when you ask the AI to correct a paragraph of the book in edit mode.',
     answer: 'The corrected paragraph, as plain text.',
@@ -80,9 +72,17 @@ const ENTRIES: PromptEntry[] = [
   { id: 'image-fen', group: 'Book images', title: 'Read a chess diagram',
     situation: 'Sent when the AI reads a diagram image square by square to find its position.',
     answer: '{"sideToMove": "w" | "b" | null, "squares": [{"square": "a8", "piece": "r", "confidence": 0.9}, …64]}', build: () => fenPrompt(SAMPLE_IMAGE) },
-  { id: 'game-commentary', group: 'Game review', title: 'Commentary of a whole game',
-    situation: 'Sent when you ask the AI to comment a reviewed game from the engine facts (the sample is a one-move game).',
-    answer: '{"intro": "…", "comments": [{"ply": 1, "text": "…"}]}', build: sampleCommentary },
+  { id: 'game-commentary', group: 'Game review', title: 'Comment a move for a chosen reader',
+    situation: 'Sent once per commented move when you ask for a commentary written for a beginner, a club player, a FIDE master, an international master or a grandmaster. What the answer claims about the board is looked up before it is used.',
+    answer: '{"comment": "…", "claims": [{"kind": "attacks", "a": "g5", "b": "f7"}]}',
+    build: () => {
+      const facts = momentFacts(SAMPLE_PLIES, 6)
+      return momentCommentPrompt({ ...facts, board: boardWords(facts.fen), effects: moveEffects(facts.fen, facts.san) }, { lang: 'en', level: 3, audience: 'club' })
+    } },
+  { id: 'game-intro', group: 'Game review', title: 'Opening paragraph of a commented game',
+    situation: 'Sent once per game, after its moves are commented, to write what the game is about and the lesson to take away.',
+    answer: '{"comment": "<the paragraph>"}',
+    build: () => introPrompt({ plies: SAMPLE_PLIES, review: reviewGame(SAMPLE_PLIES), lang: 'en', white: 'White player', black: 'Black player' }, 'club', { 7: 'White goes straight for f7.' }) },
   { id: 'wrong-move-rank', group: 'Corrections', title: 'Rank the fixes of a wrong move',
     situation: 'Sent when the AI picks the most likely fix for a misprinted move among those found by the legal-move search.',
     answer: '{"best": <number of the fix>, "reason": "…"}',
