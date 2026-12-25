@@ -67,4 +67,38 @@ describe('PositionComments', () => {
     rerender(<PositionComments fen="8/8/8/8/8/8/8/K6k w - - 0 1" />)
     await vi.waitFor(() => expect(container).toBeEmptyDOMElement())
   })
+
+  const conditional: HumanComment[] = [
+    { ...mk(1, 'About e4', 'en'), when: { last: true } },
+    { ...mk(2, 'Then Nf6', 'en'), when: { next: [{ by: 'black', san: 'Nf6' }] } },
+    { ...mk(3, 'It was drawn', 'en'), when: { own: true } },
+    mk(4, 'General', 'en'),
+  ]
+  const texts = () => [...screen.getByTestId('position-comments').querySelectorAll('p')].map((e) => e.textContent)
+
+  it('says under which condition a comment holds when the game is not known', async () => {
+    useSettingsStore.setState({ language: 'en' })
+    vi.mocked(lookupPositionComments).mockResolvedValue(conditional)
+    render(<PositionComments fen={FEN} />)
+    await screen.findByText('General')
+    expect(texts()).toEqual(['About e4 — Book (after e4)', 'Then Nf6 — Book (if Nf6 follows)', 'It was drawn — Book (about its own game)', 'General — Book'])
+  })
+
+  it('leaves out what does not hold in the game on the board', async () => {
+    useSettingsStore.setState({ language: 'en' })
+    vi.mocked(lookupPositionComments).mockResolvedValue(conditional)
+    const { rerender } = render(<PositionComments fen={FEN} line={{ before: ['e4'], next: [] }} />)
+    await screen.findByText('General')
+    expect(texts()).toEqual(['About e4 — Book', 'Then Nf6 — Book (if Nf6 follows)', 'General — Book'])
+    rerender(<PositionComments fen={FEN} line={{ before: ['e4'], next: ['Nf6', 'e5'] }} />)
+    expect(texts()).toEqual(['About e4 — Book', 'Then Nf6 — Book', 'General — Book'])
+  })
+
+  it('in a game being played shows only what is certain', async () => {
+    useSettingsStore.setState({ language: 'en' })
+    vi.mocked(lookupPositionComments).mockResolvedValue(conditional)
+    render(<PositionComments fen={FEN} line={{ before: ['e4'] }} strict />)
+    await screen.findByText('General')
+    expect(texts()).toEqual(['About e4 — Book', 'General — Book'])
+  })
 })

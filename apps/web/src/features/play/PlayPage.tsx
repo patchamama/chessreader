@@ -19,7 +19,7 @@ import { formatSan } from '../../shared/chess/notation'
 import { LinePlayer } from '../../shared/chess/LinePlayer'
 import { InfoSection } from '../../shared/info/InfoSection'
 import { OpenInStudy } from '../gamesearch/OpenInStudy'
-import { commentSource, commentTextFor, lookupPositionComments, type HumanComment } from '../library/commentdb/commentLookup'
+import { commentApplies, commentSource, commentTextFor, lookupPositionComments, type HumanComment } from '../library/commentdb/commentLookup'
 import { commentInNotation } from '../library/commentdb/commentNotation'
 import { figurinesOn } from '../training/trapNotation'
 import type { CueBoard } from '../library/narration/cueStyles'
@@ -230,7 +230,7 @@ export default function PlayPage() {
     return () => { live = false }
   }, [p.fen, p.status, p.sans.length, commentsWanted])
   const liveComments = commentsWanted && comments.fen === p.fen
-    ? [...comments.list].sort((a, b) => Number(b.lang === lang) - Number(a.lang === lang)).slice(0, 3) : []
+    ? comments.list.filter((c) => commentApplies(c, p.fen, { before: p.sans }) === 'yes').sort((a, b) => Number(b.lang === lang) - Number(a.lang === lang)).slice(0, 3) : []
   // What the grandmasters of the books played from here (S14.1).
   const [index, setIndex] = useState<PositionIndex | null>(null)
   useEffect(() => {
@@ -514,7 +514,7 @@ export default function PlayPage() {
           )}
         </div>
         {p.error && <p role="alert" className="rounded border border-red-300 bg-red-50 px-2 py-1 text-sm text-red-800">{p.error}</p>}
-        {prefs.positionComments && p.status !== 'idle' && <PositionComments fen={p.fen} />}
+        {prefs.positionComments && p.status !== 'idle' && <PositionComments fen={p.fen} line={{ before: p.sans }} strict />}
         {!prefs.positionComments && liveComments.length > 0 && (
           <section data-testid="live-comments" aria-label={t.commentsTitle} className="flex flex-col gap-1 rounded border border-sky-200 bg-sky-50 p-2 text-sm text-sky-950">
             <h2 className="text-sm font-semibold">📚 {t.commentsTitle}</h2>

@@ -1,5 +1,5 @@
 import type { Lang } from '@chess-ebook/chess-shared'
-import { commentSource, humanCommentsForGame, lookupPositionComments, type HumanComment } from '../commentdb/commentLookup'
+import { commentSource, fittingComments, humanCommentsForGame, lookupPositionComments, type HumanComment } from '../commentdb/commentLookup'
 import { isLocalLlm } from '../../../shared/llm/isLocalLlm'
 import { normalizeBorrowedComment, translateBorrowedComment } from '../../comments/commentAi'
 import { configuredLlm } from '../../../shared/llm'
@@ -32,7 +32,7 @@ function alternativesOf(all: HumanComment[], lang: Lang): CommentAlternative[] {
  * back to it, and the other remarks of the same position (S4). A remark whose
  * origin cannot be found again keeps no link.
  */
-export async function humanCommentsWithLinks(plies: Array<{ fenAfter: string }>, lang: Lang): Promise<Record<number, LinkedHumanComment>> {
+export async function humanCommentsWithLinks(plies: Array<{ fenAfter: string; san?: string }>, lang: Lang): Promise<Record<number, LinkedHumanComment>> {
   const { commentSourcePriority, translateMissingComments, normalizeWhileCommenting } = useSettingsStore.getState()
   const llm = configuredLlm()
   const config = translateMissingComments ? llm : null
@@ -45,7 +45,7 @@ export async function humanCommentsWithLinks(plies: Array<{ fenAfter: string }>,
     const ply = Number(key)
     const all = await lookupPositionComments(plies[ply - 1].fenAfter).catch(() => [] as HumanComment[])
     const origin = all.find((c) => c.text === comment.text)
-    const alternatives = alternativesOf(all, lang)
+    const alternatives = alternativesOf(fittingComments(all, plies, ply - 1), lang)
     out[ply] = {
       ...comment,
       ...(origin ? { gameId: origin.gameId, ply: origin.ply } : {}),

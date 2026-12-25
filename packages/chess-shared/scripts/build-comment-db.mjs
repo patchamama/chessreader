@@ -28,6 +28,9 @@
 // position and original text, stored again and written to the static outputs
 // as `translations: { es: "…", … }` (only on comments that have some).
 //
+// Conditions (position_comments.applies, written by comment-conditions.mjs) are kept the
+// same way, and written as `when: { … }` on the comments that do not hold in every game.
+//
 // --originals <originals.json>: who played the games a book leaves unnamed, by their
 // moves (written by scripts/name_games.py). A name printed in the book always wins.
 //
@@ -40,7 +43,7 @@
 //   index.json            sources, counts, shard layout
 //   p/<xx>.json           comments of the positions whose hash starts with xx
 //                         (each with its ply and full move number, `move`, and
-//                         its `translations` when it has some)
+//                         its `translations` and `when` when it has some)
 //   g/<game id>.json      the whole game (PGN) a comment comes from
 //   comments-index/meta.json  { total, pages, pageSize, sources } of the list below
 //   comments-index/<n>.json   every comment, PAGE_SIZE per page from 0, with its full
@@ -112,6 +115,25 @@ function loadTranslations(path) {
 }
 const translations = loadTranslations(translationsDb ?? join(outDir, 'comments.sqlite'));
 
+/** Conditions of an earlier database: position, text and move → the values of its comments, in order (games may share a comment). */
+function loadConditions(path) {
+  const found = new Map();
+  if (!path || !existsSync(path)) return found;
+  const old = new DatabaseSync(path, { readOnly: true });
+  try {
+    for (const r of old.prepare('SELECT position, text, san, applies FROM position_comments ORDER BY id').all()) {
+      const key = `${r.position}\u0000${r.text}\u0000${r.san}`;
+      (found.get(key) ?? found.set(key, []).get(key)).push(r.applies);
+    }
+  } catch {
+    // An older database without the column.
+  } finally {
+    old.close();
+  }
+  return found;
+}
+const conditions = loadConditions(translationsDb ?? join(outDir, 'comments.sqlite'));
+
 const sha256 = (text) => createHash('sha256').update(text).digest('hex');
 /** Comments hidden on purpose in an earlier database: "positionHash\0sha256(text)" → [positionHash, textHash, hiddenAt]. */
 function loadTombstones(path) {
@@ -145,7 +167,7 @@ if (!db.prepare('PRAGMA table_info(position_comments)').all().some((c) => c.name
   db.exec('ALTER TABLE position_comments ADD COLUMN move_number INTEGER');
 }
 // The book chapter of each comment, and the resources id of each book (both optional for readers).
-for (const [table, column] of [['position_comments', 'chapter INTEGER'], ['position_comments', 'hidden_at TEXT'], ['comment_sources', 'book_id TEXT']]) {
+for (const [table, column] of [['position_comments', 'chapter INTEGER'], ['position_comments', 'hidden_at TEXT'], ['position_comments', 'applies TEXT'], ['comment_sources', 'book_id TEXT']]) {
   if (!db.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === column.split(' ')[0])) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column}`);
 }
 
@@ -155,7 +177,7 @@ for (const [h, t] of tombstones.values()) insTombstone.run(h, t);
 
 const insSource = db.prepare('INSERT INTO comment_sources (id, kind, title, author, lang, priority, book_id) VALUES (?, ?, ?, ?, ?, ?, ?)');
 const insGame = db.prepare('INSERT OR REPLACE INTO comment_games (id, source_id, white, black, label, pgn) VALUES (?, ?, ?, ?, ?, ?)');
-const insComment = db.prepare('INSERT INTO position_comments (hash, position, game_id, ply, move_number, san, lang, text, chapter, hidden_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+const insComment = db.prepare('INSERT INTO position_comments (hash, position, game_id, ply, move_number, san, lang, text, chapter, hidden_at, applies) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
 const insTranslation = db.prepare('INSERT INTO comment_translations (comment_id, lang, text) VALUES (?, ?, ?)');
 
 const shards = new Map();
@@ -171,10 +193,13 @@ let total = 0;
  */
 function addComment(c, { gameId, sourceId, label, players, chapter }) {
   const tomb = tombstones.get(`${c.hash}\u0000${sha256(c.text)}`) ?? tombstones.get(`${c.hash}\u0000${sha256(c.printed ?? c.text)}`);
-  const info = insComment.run(c.hash, c.key, gameId, c.ply, c.move, c.san, c.lang, c.text, chapter, tomb ? (tomb[2] ?? 'hidden') : null);
+  const known = conditions.get(`${c.key}\u0000${c.text}\u0000${c.san}`) ?? conditions.get(`${c.key}\u0000${c.printed ?? c.text}\u0000${c.san}`);
+  const applies = known?.shift() ?? null;
+  const info = insComment.run(c.hash, c.key, gameId, c.ply, c.move, c.san, c.lang, c.text, chapter, tomb ? (tomb[2] ?? 'hidden') : null, applies);
   const id = Number(info.lastInsertRowid);
   const kept = translations.get(`${c.key}\u0000${c.text}`) ?? translations.get(`${c.key}\u0000${c.printed ?? c.text}`);
   const extra = {};
+  if (applies && applies !== '{}') extra.when = JSON.parse(applies);
   if (kept) {
     for (const [lang, text] of kept) insTranslation.run(id, lang, text);
     extra.translations = Object.fromEntries(kept);

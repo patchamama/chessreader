@@ -14,7 +14,7 @@ import { recommentGame } from '../review/recommentGame'
 import { useMoveHints } from '../review/useMoveHints'
 import { bracesToParagraphs, paragraphsToBraces } from '../utils/commentLayout'
 import { buildBoardArrows } from '../utils/engineArrows'
-import { treeToPgn } from '@chess-ebook/chess-shared'
+import { treeToPgn, type GameLine } from '@chess-ebook/chess-shared'
 import type { AnalysisWork } from './analysisBoards'
 import { gameFromText, lineAfterMove, lineToPgn, lineTree, type AnalysisLine } from './analysisGame'
 import { AnalysisMoveList } from './AnalysisMoveList'
@@ -54,7 +54,7 @@ const OPTION_LABEL: Record<AppLanguage, string> = {
 }
 
 /** The option (kept in Settings) to list the database comments of `fen` as the board changes, and, when on, the list. */
-export function AnalysisCommentsOption({ fen }: { fen: string }) {
+export function AnalysisCommentsOption({ fen, line }: { fen: string; line?: GameLine }) {
   const lang = useSettingsStore((s) => s.language)
   const on = useSettingsStore((s) => s.analysisComments)
   const label = OPTION_LABEL[lang] ?? OPTION_LABEL.en
@@ -63,7 +63,7 @@ export function AnalysisCommentsOption({ fen }: { fen: string }) {
       <label className="flex items-center gap-1.5 text-xs text-slate-700">
         <input type="checkbox" checked={on} onChange={(e) => useSettingsStore.getState().set({ analysisComments: e.target.checked })} />{label}
       </label>
-      {on && <PositionComments fen={fen} />}
+      {on && <PositionComments fen={fen} line={line} />}
     </div>
   )
 }
@@ -129,6 +129,9 @@ export function AnalysisWorkspace({ title, work, onChange, comment, source }: {
   const shown = ply > 0 ? positions[ply - 1] : null
   const fen = narration.view?.fen ?? shown?.fen ?? line.startFen
   const lastMove = narration.view ? narration.view.lastMove : shown ? { from: shown.from, to: shown.to } : null
+
+  const sans = positions.map((p) => p.san)
+  const played: GameLine = { before: sans.slice(0, ply), next: sans.slice(ply) }
 
   const engine = useEngineLines(fen)
   const best = engine.lines[0]
@@ -291,7 +294,7 @@ export function AnalysisWorkspace({ title, work, onChange, comment, source }: {
               {work.text && <p data-testid="analysis-text" className="whitespace-pre-line rounded border border-slate-200 bg-slate-50 p-2 text-sm text-slate-800">{work.text}</p>}
             </>
           )}
-          <AnalysisCommentsOption fen={fen} />
+          <AnalysisCommentsOption fen={fen} line={narration.view ? undefined : played} />
           {comment && (
             <div className="rounded border border-slate-200 bg-slate-50 p-2 text-sm text-slate-800">
               <p className="whitespace-pre-line">{comment}</p>

@@ -23,6 +23,7 @@ export * from './teaching/longView.js';
 export * from './teaching/temptingMoves.js';
 export * from './teaching/momentPicker.js';
 export * from './teaching/boardFacts.js';
+export * from './teaching/commentConditions.js';
 export * from './commentdb/positionComments.js';
 export * from './diagram/moveConstraints.js';
 export * from './diagram/solveDiagram.js';

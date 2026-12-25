@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { conditionNote } from '../../comments/conditionNote'
 import { usePositionComments } from '../../comments/usePositionComments'
 import { toEntry } from '../../comments/toEntry'
 import CommentDetailsModal from '../../database/CommentDetailsModal'
@@ -43,6 +44,7 @@ export default function BookRemarkPanel({ fen, lang, onUse, onClose }: { fen: st
               <p className="mt-1 text-xs text-slate-600">
                 <span className={c.translations?.[c.lang] ? 'font-semibold text-emerald-700' : 'text-amber-700'}>{c.translations?.[c.lang] ? 'normalized' : 'not normalized'}</span>
                 {' · '}{commentSource(c)}
+                {c.when && <> · {conditionNote(c, 'en')}</>}
               </p>
               <p className="mt-1 flex flex-wrap gap-1">
                 {normalized && <button type="button" className={button} aria-label={`Use the normalized text of comment ${label}`} onClick={() => use(c, normalized)}>Use normalized</button>}

@@ -28,8 +28,9 @@ final class SqlitePositionCommentStore implements PositionCommentStore
             return [];
         }
         $actions = $this->hasColumn('position_comments', 'actions') ? 'p.actions' : 'NULL';
+        $applies = $this->hasColumn('position_comments', 'applies') ? 'p.applies' : 'NULL';
         $st = $pdo->prepare(
-            "SELECT p.id, p.text, p.lang, p.ply, p.san, {$actions} AS actions, g.id AS game_id, g.label, s.title, s.author, s.kind
+            "SELECT p.id, p.text, p.lang, p.ply, p.san, {$actions} AS actions, {$applies} AS applies, g.id AS game_id, g.label, s.title, s.author, s.kind
              FROM position_comments p JOIN comment_games g ON g.id = p.game_id JOIN comment_sources s ON s.id = g.source_id
              WHERE p.hash = :hash AND p.position = :key AND p.san <> '" . self::INTRO_SAN . "'" . $this->visible('p', false) . ' ORDER BY s.priority, p.id LIMIT :limit'
         );
@@ -41,7 +42,7 @@ final class SqlitePositionCommentStore implements PositionCommentStore
             'id' => (int) $r['id'], 'text' => $r['text'], 'lang' => $r['lang'], 'ply' => (int) $r['ply'], 'san' => $r['san'],
             'game' => ['id' => $r['game_id'], 'label' => $r['label']],
             'source' => ['title' => $r['title'], 'author' => $r['author'], 'kind' => $r['kind']],
-        ] + $this->actionsOf($r), $st->fetchAll(\PDO::FETCH_ASSOC)));
+        ] + $this->actionsOf($r) + $this->whenOf($r), $st->fetchAll(\PDO::FETCH_ASSOC)));
     }
 
     public function game(string $id): ?array
@@ -295,6 +296,13 @@ final class SqlitePositionCommentStore implements PositionCommentStore
     {
         $a = $row['actions'] ?? null;
         return is_string($a) && $a !== '' ? ['actions' => $a] : [];
+    }
+
+    /** The conditions of a row (applies, optional: JSON), as an extra `when` field only when there are some. @return array{when?: array<string, mixed>} */
+    private function whenOf(array $row): array
+    {
+        $when = is_string($row['applies'] ?? null) ? json_decode($row['applies'], true) : null;
+        return is_array($when) && $when !== [] ? ['when' => $when] : [];
     }
 
     public function setActions(int $id, string $actions): bool

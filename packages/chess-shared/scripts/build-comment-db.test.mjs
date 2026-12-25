@@ -353,6 +353,28 @@ describe.skipIf(!built)('build-comment-db translations', () => {
     expect(log).toMatch(/2 translations/)
   })
 
+  it('keeps the conditions of the comments on a rebuild and writes them to the shards and the index', () => {
+    const out = join(repo, 'conditions')
+    build(out)
+    expect(entry(out, shardOf(out))).not.toHaveProperty('when')
+    const set = (value) => {
+      const db = new DatabaseSync(join(out, 'comments.sqlite'))
+      db.prepare("UPDATE position_comments SET applies = ? WHERE san = 'Bb5'").run(value)
+      db.close()
+      build(out)
+      const after = new DatabaseSync(join(out, 'comments.sqlite'))
+      const row = after.prepare("SELECT applies FROM position_comments WHERE san = 'Bb5'").get()
+      after.close()
+      return row.applies
+    }
+    expect(set('{"last":true}')).toBe('{"last":true}')
+    expect(entry(out, shardOf(out)).when).toEqual({ last: true })
+    expect(entry(out, 'comments-index/0.json').when).toEqual({ last: true })
+    // True of the position alone: known in the database, no field for the reader.
+    expect(set('{}')).toBe('{}')
+    expect(entry(out, shardOf(out))).not.toHaveProperty('when')
+  })
+
   it('reads the translations of another database with --translations', () => {
     const from = join(repo, 'from')
     build(from)

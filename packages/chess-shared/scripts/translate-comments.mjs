@@ -197,14 +197,20 @@ export function translatePromptV2(c, target) {
   }
 }
 
-/** {text, skip} of a model answer; an empty text is only valid with skip: true. */
-export function parseAiAnswer(answer) {
+/** The object of a JSON answer (fenced or with prose around it). */
+export function parseAiJson(answer) {
   const fenced = /```(?:json)?\s*([\s\S]*?)```/.exec(answer)
   const raw = (fenced ? fenced[1] : answer).trim()
   const start = raw.indexOf('{')
   let value
   try { value = JSON.parse(start >= 0 ? raw.slice(start, raw.lastIndexOf('}') + 1) : raw) } catch { /* below */ }
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('The model did not answer with JSON.')
+  return value
+}
+
+/** {text, skip} of a model answer; an empty text is only valid with skip: true. */
+export function parseAiAnswer(answer) {
+  const value = parseAiJson(answer)
   if (value.skip === true) return { text: '', skip: true }
   if (typeof value.text !== 'string' || !value.text.trim()) throw new Error('The model gave an empty comment.')
   return { text: value.text.trim(), skip: false }
@@ -212,12 +218,7 @@ export function parseAiAnswer(answer) {
 
 /** The text of a {"text": …} answer (fenced or with prose around it). */
 export function parseAiText(answer) {
-  const fenced = /```(?:json)?\s*([\s\S]*?)```/.exec(answer)
-  const raw = (fenced ? fenced[1] : answer).trim()
-  const start = raw.indexOf('{')
-  let value
-  try { value = JSON.parse(start >= 0 ? raw.slice(start, raw.lastIndexOf('}') + 1) : raw) } catch { /* below */ }
-  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('The model did not answer with JSON.')
+  const value = parseAiJson(answer)
   if (typeof value.text !== 'string' || !value.text.trim()) throw new Error('The model gave an empty comment.')
   return value.text.trim()
 }
@@ -315,7 +316,7 @@ export async function preloadOllama(baseUrl, model, fetchImpl = fetch) {
   await fetchImpl(`${ollamaRoot(baseUrl)}/api/generate`, { method: 'POST', body: JSON.stringify({ model, keep_alive: -1 }) })
 }
 
-async function complete(prompt, llmConfig) {
+export async function complete(prompt, llmConfig) {
   if (llmConfig.ollama) return completeOllama(prompt, llmConfig)
   const { baseUrl, model, key, fetchImpl, sleep, reasoning, retries = 3 } = llmConfig
   const headers = { 'Content-Type': 'application/json' }

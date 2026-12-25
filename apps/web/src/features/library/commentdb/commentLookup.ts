@@ -1,4 +1,4 @@
-import { positionHash, type Lang } from '@chess-ebook/chess-shared'
+import { appliesTo, parseCommentWhen, positionHash, type Applies, type CommentWhen, type GameLine, type Lang } from '@chess-ebook/chess-shared'
 import { hasServerSession } from '../../../shared/api/serverSession'
 import { httpClient } from '../../../shared/api/httpClient'
 import { useSettingsStore, type CommentSourcePriority } from '../../../shared/settings/settingsStore'
@@ -18,9 +18,11 @@ export interface HumanComment {
   translations?: Record<string, string>
   /** Narration actions ("0Diagonal:c8-h3, 1Arrow:f7-f5"), when the comment has some. */
   actions?: string
+  /** In which other games it holds; absent when it is true of the position alone. */
+  when?: CommentWhen
 }
 
-interface ShardEntry { id: number; text: string; lang: string; game: string; ply: number; san: string; source: number; label: string | null; translations?: Record<string, string>; actions?: string }
+interface ShardEntry { id: number; text: string; lang: string; game: string; ply: number; san: string; source: number; label: string | null; translations?: Record<string, string>; actions?: string; when?: unknown }
 interface Index { sources: Record<string, { kind: string; title: string; author: string | null; priority: number }> }
 
 const shards = new Map<string, Promise<Record<string, ShardEntry[]>>>()
@@ -116,13 +118,29 @@ export async function lookupPositionComments(fen: string): Promise<HumanComment[
   return (await lookupAll(fen)).filter((c) => !dropped(c))
 }
 
+/** Whether a comment found at a position holds in the game being looked at ('unknown' when the game does not tell). */
+export function commentApplies(c: Pick<HumanComment, 'san' | 'when'>, fen: string, line: GameLine): Applies {
+  return appliesTo(c.when, { san: c.san, toMove: fen.split(' ')[1] === 'b' ? 'black' : 'white' }, line)
+}
+
+/** The comments of the position after ply `i` (from 0) that hold in a finished game; without its moves, only those true of the position alone. */
+export function fittingComments(found: HumanComment[], plies: Array<{ fenAfter: string; san?: string }>, i: number): HumanComment[] {
+  const sans = plies.map((p) => p.san)
+  const known = sans.every((san) => !!san)
+  const line: GameLine = known ? { before: sans.slice(0, i + 1) as string[], next: sans.slice(i + 1) as string[], over: true } : { before: [] }
+  return found.filter((c) => commentApplies(c, plies[i].fenAfter, line) === 'yes')
+}
+
+/** The stored conditions as a field, when there are any. */
+const whenOf = (value: unknown) => { const when = parseCommentWhen(value); return when ? { when } : {} }
+
 async function lookupAll(fen: string): Promise<HumanComment[]> {
   const hash = positionHash(fen)
   if (hasServerSession()) {
     try {
-      const r = await httpClient<{ comments: Array<Omit<HumanComment, 'gameId' | 'label'> & { game: { id: string; label: string | null } }> }>(
+      const r = await httpClient<{ comments: Array<Omit<HumanComment, 'gameId' | 'label' | 'when'> & { when?: unknown } & { game: { id: string; label: string | null } }> }>(
         `/api/comments/position?hash=${hash}&fen=${encodeURIComponent(fen)}`, { method: 'GET' })
-      if (r.comments.length) return r.comments.map(({ game, ...c }) => ({ ...c, gameId: game.id, label: game.label }))
+      if (r.comments.length) return r.comments.map(({ game, when, ...c }) => ({ ...c, ...whenOf(when), gameId: game.id, label: game.label }))
     } catch {
       // no database on the server: try the static one
     }
@@ -142,6 +160,7 @@ async function lookupAll(fen: string): Promise<HumanComment[]> {
         source: { kind: s.kind, title: s.title, author: s.author },
         ...(e.translations ? { translations: e.translations } : {}),
         ...(e.actions ? { actions: e.actions } : {}),
+        ...whenOf(e.when),
       }))
   } catch {
     index = null
@@ -201,7 +220,7 @@ const lacksText = (c: HumanComment, lang: string) => !c.translations?.[lang] && 
 
 /**
  * For each position of a reviewed game that an author commented (after the
- * opening), the best remark: the preferred source first (books by default),
+ * opening), the best remark that holds in this game (its conditions are met): the preferred source first (books by default),
  * then in the reader's language. Keyed by ply (1-based), ready for
  * annotateGame's `human` option. A remark from a source game is followed: while
  * the next commented positions also have a remark of that same game (the games
@@ -209,13 +228,13 @@ const lacksText = (c: HumanComment, lang: string) => !c.translations?.[lang] && 
  * until it has none. With `translate`, a chosen remark without a
  * text in the reader's language is asked for, falling back to its own text.
  */
-export async function humanCommentsForGame(plies: Array<{ fenAfter: string }>, lang: Lang, max = 15, options: BorrowOptions = {}): Promise<Record<number, { text: string; source: string }>> {
+export async function humanCommentsForGame(plies: Array<{ fenAfter: string; san?: string }>, lang: Lang, max = 15, options: BorrowOptions = {}): Promise<Record<number, { text: string; source: string }>> {
   const priority = options.priority ?? useSettingsStore.getState().commentSourcePriority ?? 'books'
   const out: Record<number, { text: string; source: string }> = {}
   // The database game the last remark came from: followed while it goes on commenting the same game.
   let following: string | null = null
   for (let i = FIRST_PLY; i < plies.length && Object.keys(out).length < max; i++) {
-    const found = await lookupPositionComments(plies[i].fenAfter)
+    const found = fittingComments(await lookupPositionComments(plies[i].fenAfter), plies, i)
     if (!found.length) continue
     const pool = candidates(found, priority)
     // The followed game first; then normalized before raw, and in the reader's language (written or translated) before any other.

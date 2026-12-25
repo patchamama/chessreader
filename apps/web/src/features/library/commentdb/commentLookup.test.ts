@@ -53,6 +53,30 @@ describe('lookupPositionComments (S5–S6)', () => {
   })
 })
 
+describe('comments with conditions', () => {
+  const entry = (id: number, text: string, when?: unknown) => ({ id, text, lang: 'en', game: '3-7', ply: 10, san: 'Nc6', source: 3, label: null, ...(when ? { when } : {}) })
+  const sans = ['a3', 'a6', 'b3', 'b6', 'c3', 'c6', 'd3', 'd6', 'Nf3', 'Nc6', 'Bb5', 'f6']
+  const plies = (moves: Array<string | undefined>) => moves.map((san, i) => ({ fenAfter: i === 9 ? FEN : `8/8/8/8/8/8/8/K${(i % 7) + 1}k w - - 0 1`, ...(san ? { san } : {}) }))
+  const borrow = async (entries: unknown[], moves: Array<string | undefined>) => {
+    clearCommentCache()
+    useSettingsStore.setState({ commentDbUrl: 'https://example.org/db' })
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => new Response(JSON.stringify(url.endsWith('index.json') ? INDEX : { [HASH]: entries }), { status: 200 })))
+    return (await humanCommentsForGame(plies(moves), 'en'))[10]?.text
+  }
+  it('reads them from the shard, and a comment without any keeps no field', async () => {
+    await borrow([entry(1, 'x', { last: true }), entry(2, 'y')], sans)
+    expect((await lookupPositionComments(FEN)).map((c) => c.when)).toEqual([{ last: true }, undefined])
+  })
+  it('a remark is borrowed only when the moves it needs were played', async () => {
+    const list = [entry(1, 'White then pins with the bishop.', { next: [{ by: 'white', san: 'Bb5' }] }), entry(2, 'A natural move.', { last: true }), entry(3, 'The centre is open.')]
+    expect(await borrow(list, sans)).toBe('White then pins with the bishop.')
+    expect(await borrow(list, [...sans.slice(0, 10), 'Bc4'])).toBe('A natural move.')
+    expect(await borrow(list, [...sans.slice(0, 9), 'Nd7'])).toBe('The centre is open.')
+    expect(await borrow(list.slice(0, 1), sans.slice(0, 10))).toBeUndefined()
+    expect(await borrow(list, sans.map(() => undefined))).toBe('The centre is open.')
+  })
+})
+
 describe('humanCommentsForGame (S5)', () => {
   it('borrows one remark per position after the opening, in the language of the reader first, with where it comes from', async () => {
     useSettingsStore.setState({ commentDbUrl: 'https://example.org/db' })

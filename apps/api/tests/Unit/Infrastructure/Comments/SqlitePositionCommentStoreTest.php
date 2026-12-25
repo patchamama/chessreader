@@ -457,4 +457,17 @@ final class SqlitePositionCommentStoreTest extends TestCase
         self::assertArrayNotHasKey('actions', $store->list([], 0, 50)['comments'][0]);
         self::assertFalse($store->setActions(99, '0Piece:c8'));
     }
+
+    public function test_the_conditions_of_a_comment_are_given_with_it_only_when_it_has_some(): void
+    {
+        $pdo = self::database();
+        self::assertArrayNotHasKey('when', (new SqlitePositionCommentStore('', $pdo))->forPosition('0123456789abcdef', self::KEY, 5)[0]);
+        $pdo->exec('ALTER TABLE position_comments ADD COLUMN applies TEXT');
+        $applies = static function (string $value) use ($pdo): array {
+            $pdo->prepare('UPDATE position_comments SET applies = ? WHERE id = 1')->execute([$value]);
+            return (new SqlitePositionCommentStore('', $pdo))->forPosition('0123456789abcdef', self::KEY, 5)[0];
+        };
+        self::assertSame(['last' => true, 'next' => [['by' => 'white', 'san' => 'Bb5']]], $applies('{"last":true,"next":[{"by":"white","san":"Bb5"}]}')['when']);
+        self::assertArrayNotHasKey('when', $applies('{}'));
+    }
 }
