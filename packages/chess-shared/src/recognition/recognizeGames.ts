@@ -168,6 +168,41 @@ function insertProsePositions(text: string, tokens: SanToken[]): Set<SanToken> {
   return added;
 }
 
+/**
+ * Is the "1." at tokens[i], written inside a paragraph, a line QUOTED by a remark
+ * ("La réplica favorita de Korchnoi a 1 e4, hacia la cual …") rather than a new
+ * game? The next paragraphs tell: the text goes on either with the ply that
+ * follows the quoted line (a new game) or with the next ply of the game being
+ * told (a quote). `mainSans` are the moves of that game so far.
+ */
+function isQuotedOpening(text: string, tokens: SanToken[], i: number, mainSans: string[]): boolean {
+  if (tokens[i].atParagraphStart || mainSans.length === 0) return false;
+  const quoted = chainedSans(text, tokens, i + 1, mainSans.length + 1);
+  if (quoted.length === 0) return false;
+  const repeatsGame = quoted.length === mainSans.length && quoted.every((san, k) => bareSan(san) === bareSan(mainSans[k]));
+  let depth = 0;
+  for (let j = i + 1; j < tokens.length; j++) {
+    const t = tokens[j];
+    if (t.type === 'variation-open') depth++;
+    else if (t.type === 'variation-close') depth = Math.max(0, depth - 1);
+    else if (t.type === 'paragraph-break' && tokens[j - 1].type === 'paragraph-break') depth = 0;
+    if (t.type === 'fen' || t.type === 'result') return false;
+    if (depth > 0 || t.type !== 'move-number' || !t.atParagraphStart) continue;
+    if (t.moveNumber === 1 && !t.isEllipsis) return false;
+    const before = (t.moveNumber! - 1) * 2 + (t.isEllipsis ? 1 : 0);
+    if (before === mainSans.length) {
+      if (repeatsGame || quoted.length !== before) return true;
+      // Both lines are as long: the one the next moves can be played from goes on.
+      const next = chainedSans(text, tokens, j + 1, 1);
+      return playable(STANDARD_START_FEN, [...mainSans, ...next]) && !playable(STANDARD_START_FEN, [...quoted, ...next]);
+    }
+    if (before === quoted.length) return false;
+  }
+  return false;
+}
+
+const bareSan = (san: string) => san.replace(/[+#!?]+$/, '');
+
 export function recognizeGames(text: string, options: RecognizeOptions = {}): RecognizedGame[] {
   const algorithm = options.algorithm ?? 2;
   // Normalise figurine glyphs (♘→N) and then Spanish notation (Cf3→Nf3).
@@ -243,6 +278,13 @@ export function recognizeGames(text: string, options: RecognizeOptions = {}): Re
   // jumps past EVERYTHING the game has reached.
   let maxTopPly = 0;
   let prevTopPly = 0;
+  // Every ply reached, by numbering, by a paragraph that opens with a move. A
+  // move after a diagram that follows one of them goes on with this game, even
+  // when the readings above stalled at a gap or a slip of the book.
+  const ledPlies = new Set<number>();
+  let ledPly = 0;
+  // The moves of the number-only main line, to tell a quoted opening apart.
+  let mainSans: string[] = [];
 
   const startNewGame = () => {
     if (current.some(t => t.type === 'move')) gameSequences.push(current);
@@ -253,6 +295,9 @@ export function recognizeGames(text: string, options: RecognizeOptions = {}): Re
     inFragment = false;
     maxTopPly = 0;
     prevTopPly = 0;
+    ledPlies.clear();
+    ledPly = 0;
+    mainSans = [];
     mainParagraph = false;
   };
 
@@ -292,7 +337,7 @@ export function recognizeGames(text: string, options: RecognizeOptions = {}): Re
     afterDiagram = false;
   };
 
-  for (const token of tokens) {
+  for (const [index, token] of tokens.entries()) {
     // A FEN at top level starts a new game from that position, numbered as the
     // FEN says (a fragment of a game: "Partida 301 … 5rk1/… w - - 0 26").
     if (token.type === 'fen') {
@@ -306,6 +351,7 @@ export function recognizeGames(text: string, options: RecognizeOptions = {}): Re
     if (token.type === 'paragraph-break') {
       openedInParagraph = false;
       prevTopPly = 0;
+      ledPly = 0;
       if (depth === 0) { paragraphDecided = false; inMainParagraph = false; mainParagraph = false; }
     } else if (token.type === 'variation-open') {
       depth++;
@@ -332,12 +378,13 @@ export function recognizeGames(text: string, options: RecognizeOptions = {}): Re
     if (token.type === 'move-number' && token.moveNumber === 1 && !token.isEllipsis) {
       // Inside a bracket opened in an EARLIER paragraph and never closed, a "1."
       // of a later paragraph is a new game ("Smith – Jones, London 1900 1. d4").
-      const topLevel = depth === 0 || (!openedInParagraph && !inClosedBracket.has(token));
+      const topLevel = (depth === 0 || (!openedInParagraph && !inClosedBracket.has(token)))
+        && !(sawMove1 && !inFragment && isQuotedOpening(text, tokens, index, mainSans));
       if (topLevel && (sawMove1 || inFragment) && (inFragment || current.some(t => t.type === 'move'))) {
         startNewGame();
         // Another "1." after a position described in prose is an alternative
         // first move from that position ("Si juegan 1.♖a3 … Lo correcto es 1.♘e4").
-        const next = tokens.indexOf(token) + 1;
+        const next = index + 1;
         if (proseStart && playable(proseStart, chainedSans(text, tokens, next, 1))) startFrom(proseStart, token);
         else proseStart = null;
       }
@@ -365,11 +412,12 @@ export function recognizeGames(text: string, options: RecognizeOptions = {}): Re
         // Back to the game at its own next ply (unless the fragment itself
         // continues there); anything else stays with the fragment.
         if ((p === lastMainPly + 1 || p === maxTopPly + 1) && p !== fragmentLastPly + 1) inFragment = false;
-      } else if (afterDiagram && lastMainPly > 0 && p > Math.max(lastMainPly, maxTopPly) + 1) {
+      } else if (afterDiagram && lastMainPly > 0 && p > Math.max(lastMainPly, maxTopPly) + 1 && !ledPlies.has(p - 1)) {
         inFragment = true;
         fragmentLastPly = p - 1;
       }
       afterDiagram = false;
+      ledPly = p - 1;
     }
 
     if (inFragment) {
@@ -380,6 +428,7 @@ export function recognizeGames(text: string, options: RecognizeOptions = {}): Re
     if (token.type === 'move' && depth === 0 && !token.isolated) {
       const here = token.moveNumber !== undefined ? ply(token) : prevTopPly > 0 ? prevTopPly + 1 : 0;
       prevTopPly = here;
+      if (ledPly > 0 && here === ledPly + 1) ledPlies.add(++ledPly);
       const opensMain = !paragraphDecided && token.moveNumber !== undefined
         && here === lastMainPly + 1 && (!!token.atParagraphStart || lastMainPly === 0);
       if (opensMain) mainParagraph = true;
@@ -393,7 +442,7 @@ export function recognizeGames(text: string, options: RecognizeOptions = {}): Re
         inMainParagraph = fits && (!!token.atParagraphStart || lastMainPly === 0);
       }
       if (inMainParagraph) {
-        if (fits) lastMainPly++;
+        if (fits) { lastMainPly++; mainSans.push(token.san!); }
         else inMainParagraph = false;
       }
     }

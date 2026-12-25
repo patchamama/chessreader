@@ -58,6 +58,37 @@ describe('gameMarkers', () => {
   })
 })
 
+describe('the end of a game takes in its closing remarks', () => {
+  const endText = (lines: string[]) => {
+    const html = lines.map((l) => `<p>${l}</p>`).join('')
+    const { games: g } = games(html)
+    const root = document.createElement('div')
+    root.innerHTML = html
+    const prose = extractProseText(root)
+    decorateGames(root, prose, g, describeGames(prose.text, g), { chapter: 1 })
+    const ends = [...root.querySelectorAll('[data-game-marker="end"]')]
+    return ends.map((e) => (e.previousElementSibling?.lastElementChild ?? e.previousElementSibling)?.textContent)
+  }
+
+  it('the result told in words, and what is said of the game after it', () => {
+    expect(endText([
+      '1. e4 e5 2. Nf3 Nc6', 'Las negras abandonaron.',
+      '—Boris: Creo que la lección más importante de esta partida es la columna abierta.',
+      'Después de once rondas la lucha por el primer lugar parecía decidida.',
+    ])).toEqual(['—Boris: Creo que la lección más importante de esta partida es la columna abierta.'])
+  })
+
+  it('a remark that names squares and pieces of the final position', () => {
+    expect(endText(['1. e4 e5 2. Nf3 Nc6', 'El caballo de “c6” queda clavado y el rey no puede enrocar.', 'El torneo siguió en Moscú.']))
+      .toEqual(['El caballo de “c6” queda clavado y el rey no puede enrocar.'])
+  })
+
+  it('never the narrative that follows, nor the next game', () => {
+    expect(endText(['1. e4 e5 2. Nf3 Nc6', 'El torneo siguió en Moscú.'])).toEqual(['1. e4 e5 2. Nf3 Nc6'])
+    expect(endText(['1. e4 e5', 'Tablas.', 'Partida 2', 'M. Euwe-R. Réti', '1. d4 d5'])).toEqual(['Tablas.', '1. d4 d5'])
+  })
+})
+
 describe('game headings in "Mis geniales predecesores I", Capítulo dos (S7)', () => {
   const p = (lines: string[]) => lines.map((l) => `<p>${l}</p>`).join('\n')
 

@@ -72,6 +72,15 @@ function isLegalFrom(fen: string, san: string): boolean {
   }
 }
 
+/**
+ * The wrong move as the book writes it. A Spanish "R1f3" (king) misprinted for a
+ * rook reads exactly as its English correction: the piece it means is told too.
+ */
+function asWritten(token: SanToken, suggestion: string): string {
+  const raw = token.rawSan ?? token.san!;
+  return raw.replace(/[+#!?]+$/, '') === suggestion.replace(/[+#]+$/, '') ? `${raw} (${token.san})` : raw;
+}
+
 /** Make a node from a token, playing `san` on `chess` (already legal). */
 function makeNode(
   token: SanToken,
@@ -177,6 +186,39 @@ function upcomingInLine(tokens: SanToken[], from: number, usedByMainline: Set<nu
   return out;
 }
 
+/**
+ * Is the number written at a paragraph's first move (token `from`) a misprint of
+ * the expected ply? "8.Nb5 / 7...dxc4 9.N1c3": the moves are legal where the game
+ * stands and the next number written at top level is the one that follows them
+ * there, not the one that follows the number as printed.
+ */
+function isMisprintedNumber(tokens: SanToken[], from: number, fen: string, expected: number): boolean {
+  const written = plyIndex(tokens[from].moveNumber!, tokens[from].color!);
+  if (written === expected || (written - expected) % 2 !== 0 || Math.abs(written - expected) > 4) return false;
+  const chess = new Chess(fen);
+  let depth = 0;
+  let played = 0;
+  let sameLine = true;
+  for (let i = from; i < tokens.length; i++) {
+    const t = tokens[i];
+    if (t.type === 'variation-open') { depth++; continue; }
+    if (t.type === 'variation-close') { depth = Math.max(0, depth - 1); continue; }
+    if (depth > 0) continue;
+    if (t.type === 'result' || t.type === 'fen') return false;
+    if (t.type === 'paragraph-break') { sameLine = false; continue; }
+    if (t.type === 'move-number' && played > 0) {
+      if (!sameLine && !t.atParagraphStart) continue;
+      const next = (t.moveNumber! - 1) * 2 + (t.isEllipsis ? 2 : 1);
+      if (next === written + played) return false;
+      return next === expected + played;
+    }
+    if (t.type !== 'move' || t.isolated || !sameLine) continue;
+    try { chess.move(t.san!); } catch { return false; }
+    played++;
+  }
+  return false;
+}
+
 export function buildGameTreeTwoPass(
   tokens: SanToken[],
   startFen: string = STANDARD_START_FEN,
@@ -213,6 +255,7 @@ export function buildGameTreeTwoPass(
   // and is skipped by pass 1.
   let parenDepth = 0;
   let inMainlineParagraph = true;   // the first paragraph opens the game
+  let shift = 0;                    // plies a misprinted number is off by
   let paragraphDecided = false;     // has this paragraph's first move been seen?
   for (let i = 0; i < tokens.length; i++) {
     const t = tokens[i];
@@ -250,6 +293,7 @@ export function buildGameTreeTwoPass(
       continue;
     }
     if (parenDepth > 0) continue; // skip everything inside parentheses in pass 1
+    if (t.type === 'move-number') shift = 0;
     if (t.type !== 'move' || t.isolated) continue;
     if (t.moveNumber === undefined || !t.color) continue;
 
@@ -265,6 +309,22 @@ export function buildGameTreeTwoPass(
       // newline; afterwards a paragraph qualifies only if its first move leads it.
       const leads = t.atParagraphStart || tree.mainline.length === 0;
       inMainlineParagraph = leads && t.moveNumber === expNumber && t.color === expColor;
+      if (!inMainlineParagraph && leads && tree.mainline.length > 0
+        && isMisprintedNumber(tokens, i, chess.fen(), plyIndex(expNumber, expColor))) {
+        inMainlineParagraph = true;
+        const dots = expColor === 'black' ? '...' : '.';
+        errors.push({
+          kind: 'wrong-number',
+          san: t.san!,
+          ...(t.rawSan ? { rawSan: t.rawSan } : {}),
+          moveNumber: t.moveNumber,
+          color: t.color,
+          message: `El número ${t.moveNumber}${dots} es una errata: la jugada ${t.san} es ${expNumber}${dots} (las que siguen lo confirman).`,
+          ...(t.charStart !== undefined ? { charStart: t.charStart, charEnd: t.charEnd } : {}),
+        });
+        // The moves written under the misprinted number, up to the next one.
+        shift = plyIndex(expNumber, expColor) - plyIndex(t.moveNumber, t.color);
+      }
     }
     if (!inMainlineParagraph) continue;
 
@@ -288,7 +348,7 @@ export function buildGameTreeTwoPass(
     // legality and stamp it with the EXPECTED number (never renaming forward).
     const numberFits =
       t.moveNumber === expNumber ||           // exact ply match, or
-      plyIndex(t.moveNumber!, t.color!) >= plyIndex(expNumber, expColor); // not a regression
+      plyIndex(t.moveNumber!, t.color!) + shift >= plyIndex(expNumber, expColor); // not a regression
     if (numberFits && isLegalFrom(chess.fen(), t.san!)) {
       place(i);
       continue;
@@ -340,7 +400,7 @@ export function buildGameTreeTwoPass(
             ? { alternatives: repair.alternatives.map((a) => `${label(a.index)} ${a.san}`) }
             : {}),
           message:
-            `Jugada errónea ${label(repair.index)} ${wrongToken.rawSan ?? wrongToken.san}: ` +
+            `Jugada errónea ${label(repair.index)} ${asWritten(wrongToken, repair.san)}: ` +
             `probablemente es ${label(repair.index)} ${repair.san} ` +
             `(las ${repair.verifiedPlies} jugadas siguientes son legales con la corrección).`,
           ...(wrongToken.charStart !== undefined ? { charStart: wrongToken.charStart, charEnd: wrongToken.charEnd } : {}),
@@ -456,6 +516,9 @@ function insertVariations(
   // Stack of variation frames for nested parentheses.
   const stack: VarFrame[] = [];
   let cur: VarFrame | null = null;
+  // The last move placed in a variation since the main line spoke: a line the
+  // main line has no place for may branch from the analysis just before it.
+  let lastVariation: string | null = null;
   let firstUnreferencedReported = false;
   // One flag per open bracket: a move of that bracket was dropped, so the rest cannot be played.
   const broken: boolean[] = [];
@@ -508,7 +571,7 @@ function insertVariations(
       if (t.type === 'result') closeRun();
       continue;
     }
-    if (usedByMainline.has(i)) { closeRun(); continue; } // mainline move → end any run
+    if (usedByMainline.has(i)) { closeRun(); lastVariation = null; continue; } // mainline move → end any run
     if (t.isolated) {
       // Bare prose move (not chained to a number): board-only square highlight.
       const iso = parseIsolatedMove(t);
@@ -525,7 +588,7 @@ function insertVariations(
       // Inside a bracket opened within another variation, branch from that
       // enclosing line first; otherwise (or if it does not fit) from the mainline.
       const enclosing = stack.length > 0 ? stack[stack.length - 1] : null;
-      const anchor = (enclosing ? anchorInLine(t, enclosing.parentId) : null) ?? anchorFor(t);
+      const anchor = (enclosing ? anchorInLine(t, enclosing.parentId) : null) ?? anchorFor(t) ?? anchorInLine(t, lastVariation);
       if (!anchor) {
         // No legal anchor for this numbered move → unreferenced (report first).
         noteUnplaced(t);
@@ -550,12 +613,13 @@ function insertVariations(
     }
 
     // A numbered move that does not continue the line ("…4.0-0 Cxe4, o 4.d3"):
-    // a sibling branch from the same point of this line (or of what it grew from).
+    // a sibling branch from the same point of this line (or of what it grew from),
+    // else a new line from the main line at that number.
     if (tokens[i - 1]?.type === 'move-number') {
       const [, side, , , , full] = cur.chess.fen().split(' ');
       const here: 'white' | 'black' = side === 'w' ? 'white' : 'black';
       if (parseInt(full, 10) !== t.moveNumber || here !== t.color) {
-        const sibling: { parentId: string | null; fen: string } | null = anchorInLine(t, cur.parentId);
+        const sibling: { parentId: string | null; fen: string } | null = anchorInLine(t, cur.parentId) ?? anchorFor(t);
         if (sibling) {
           cur = { chess: new Chess(sibling.fen), parentId: sibling.parentId, line: openLine(sibling.parentId), anchorKey: sibling.parentId ?? 'root' };
         }
@@ -620,5 +684,6 @@ function insertVariations(
     tree.nodes.set(node.id, node);
     cur.line.push(node.id);
     cur.parentId = node.id;
+    lastVariation = node.id;
   }
 }

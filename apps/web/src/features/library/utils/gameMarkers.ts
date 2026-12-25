@@ -172,6 +172,37 @@ function untilHeading(blocks: Element[] | null): Element[] | null {
   return cut < 0 ? blocks : blocks.slice(0, cut)
 }
 
+/** The result told in words, at the head of a short paragraph ("Las negras abandonaron.", "¡Tablas!"). */
+const RESULT_WORDS = /^[^\p{L}\d]*(?:(?:(?:y |ante esto,? )?(?:las )?(?:blancas|negras) (?:se )?(?:abandon|rind)\p{L}*)|(?:las )?tablas\b|(?:white|black) resign|draw\b|(?:weiß|weiss|schwarz) (?:gibt|gab) auf|remis\b|1-0|0-1|½)/iu
+/** A sentence about the game just played. */
+const ABOUT_GAME = /\b(?:esta|dicha) (?:partida|victoria|derrota|miniatura)\b|\b(?:this|the whole) game\b|\bdiese[rn]? partie\b/iu
+/** A piece or a pawn on a named square: a remark on the final position. */
+const ON_THE_BOARD = /(?:peón|peones|caballo|alfil|torre|dama|rey|casilla|columna|pawn|knight|bishop|rook|queen|king|square|file|bauer|springer|läufer|turm|dame|könig|feld|linie)\p{L}*[^.]{0,25}[“”"«»'\s][a-h](?:[1-8])?[“”"«»'\s,.;]/iu
+
+/**
+ * Where the talk about a game ends: after its last move the book may still tell
+ * the result in words and comment on the game or its final position. Stops at
+ * the first paragraph that speaks of something else, and never passes `limit`
+ * (the heading of the next game, or the end of the chapter).
+ */
+export function closingRemarksEnd(text: string, end: number, limit: number): number {
+  let out = end
+  let at = text.indexOf('\n', end)
+  while (at >= 0 && at + 1 < limit) {
+    const next = text.indexOf('\n', at + 1)
+    const stop = next < 0 ? text.length : next
+    const line = text.slice(at + 1, stop).trim()
+    if (stop > limit) break
+    if (line && line !== DIAGRAM_MARK) {
+      const isResult = line.length < 160 && RESULT_WORDS.test(line)
+      if (!isResult && !ABOUT_GAME.test(line) && !ON_THE_BOARD.test(line)) break
+      out = stop - 1
+    }
+    at = next
+  }
+  return out
+}
+
 const gameEnd = (g: RecognizedGame) => Math.max(g.charStart, g.charEnd - 1)
 
 /**
@@ -299,7 +330,8 @@ export function decorateGames(
   games.forEach((g, index) => {
     const summary = summaries[index]
     if (!summary) return
-    const end = gameEnd(g)
+    const next = summaries[index + 1]
+    const end = closingRemarksEnd(prose.text, gameEnd(g), next ? next.headingStart : prose.text.length)
 
     // Hidden frame around the moves (from the first move's line to the last move).
     const moveBlocks = untilHeading(blocksBetween(prose, root, summary.moveLineStart, end))

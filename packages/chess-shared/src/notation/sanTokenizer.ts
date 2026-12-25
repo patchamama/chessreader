@@ -338,7 +338,8 @@ export function tokenize(text: string): SanToken[] {
   const leadsParagraph = (tokenStart: number): boolean => {
     if (paragraphBreakEnd === null) return false;
     const between = text.slice(paragraphBreakEnd, tokenStart);
-    return !/[A-Za-zÀ-ÿ]/.test(between);
+    // "1) 10…c6 11 Bd3": an item of a list of analysis lines, not the game.
+    return !/[A-Za-zÀ-ÿ]/.test(between) && !/^\s*\d{1,2}\)/.test(between);
   };
 
   for (const { token } of nonOverlapping) {
