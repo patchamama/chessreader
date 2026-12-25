@@ -89,7 +89,8 @@ const MIN_PLY = 8; // opening moves get generic remarks: kept, but the lookup ma
 
 const MIN_PGN_PLIES = 10; // a game needs this many main-line half-moves, as recognised book games do
 
-/** Translations of an earlier database, by position and original text: key → [[lang, text], …]. */
+/** Translations of an earlier database, by position and original text: key → Map(lang → text).
+ * Two games may share a comment; a text it was given wins over one that dropped it. */
 function loadTranslations(path) {
   const found = new Map();
   if (!path || !existsSync(path)) return found;
@@ -99,7 +100,8 @@ function loadTranslations(path) {
       JOIN position_comments c ON c.id = t.comment_id ORDER BY t.comment_id, t.lang`).all();
     for (const r of rows) {
       const key = `${r.position}\u0000${r.original}`;
-      (found.get(key) ?? found.set(key, []).get(key)).push([r.lang, r.text]);
+      const texts = found.get(key) ?? found.set(key, new Map()).get(key);
+      if (!texts.get(r.lang)) texts.set(r.lang, r.text);
     }
   } catch {
     // An older or foreign database without the tables: nothing to keep.
@@ -176,7 +178,7 @@ function addComment(c, { gameId, sourceId, label, players, chapter }) {
   if (kept) {
     for (const [lang, text] of kept) insTranslation.run(id, lang, text);
     extra.translations = Object.fromEntries(kept);
-    if (!tomb) translated += kept.length;
+    if (!tomb) translated += kept.size;
   }
   if (tomb) {
     // Hidden: stays in the sqlite (with its translations), never reaches the static outputs.

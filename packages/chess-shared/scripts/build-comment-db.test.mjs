@@ -362,6 +362,26 @@ describe.skipIf(!built)('build-comment-db translations', () => {
     expect(entry(out, shardOf(out)).translations).toMatchObject({ es: 'La española: el alfil presiona al caballo que defiende e5.' })
   })
 
+  it('gives the kept text to every game that has the same comment on the same position', () => {
+    writeFileSync(join(repo, 'twice.pgn'), `${STUDY}\n\n${STUDY}`)
+    writeFileSync(join(repo, 'twice.json'), JSON.stringify([{ file: 'twice.pgn', title: 'Invented study', lang: 'en', kind: 'lichess' }]))
+    const out = join(repo, 'twice')
+    const run = () => spawnSync(process.execPath, [SCRIPT, join(repo, 'twice.json'), out], { encoding: 'utf8' })
+    run()
+    const texts = () => {
+      const db = new DatabaseSync(join(out, 'comments.sqlite'))
+      const rows = db.prepare("SELECT t.text FROM position_comments c LEFT JOIN comment_translations t ON t.comment_id = c.id WHERE c.san = 'Bb5'").all().map((r) => r.text)
+      db.close()
+      return rows
+    }
+    expect(texts()).toEqual([null, null])
+    const db = new DatabaseSync(join(out, 'comments.sqlite'))
+    db.exec("INSERT INTO comment_translations SELECT id, 'en', CASE WHEN id = (SELECT MIN(id) FROM position_comments WHERE san = 'Bb5') THEN '' ELSE 'The Spanish.' END FROM position_comments WHERE san = 'Bb5'")
+    db.close()
+    expect(run().status).toBe(0)
+    expect(texts()).toEqual(['The Spanish.', 'The Spanish.'])
+  })
+
   it('keeps the tombstoned comments hidden in the sqlite, out of the static files, and carries the tombstones over', () => {
     const from = join(repo, 'tomb-from')
     build(from)
