@@ -1,5 +1,6 @@
 import { Chess } from 'chess.js'
 import type { PlyInput, Score } from '@chess-ebook/chess-shared'
+import type { Foresight } from './foresight'
 
 /**
  * The facts a language model needs to comment a key moment of a game (S5):
@@ -220,6 +221,8 @@ export interface MomentFacts {
   longPlaces?: string[]
   /** The natural move that fails here, with the line that refutes it (SAN). */
   trap?: { san: string; line: string[]; verdict: string }
+  /** What was coming when the move was played, and what became of it. */
+  ahead?: Foresight
   /** The one thing the remark should be about. */
   focus?: string
   /** How annotators spoke of positions like this one. */

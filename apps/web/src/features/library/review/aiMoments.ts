@@ -15,6 +15,7 @@ import { analyseGame, type AnalysePosition } from './reviewEngine'
 import { reviewEngine } from './reviewStore'
 import { CLAIM_KINDS } from '@chess-ebook/chess-shared'
 import { AUDIENCE_STYLE, DEFAULT_AUDIENCE, type Audience } from './audience'
+import { foresight, type Line } from './foresight'
 import { findTrap } from './traps'
 
 /**
@@ -41,7 +42,7 @@ const LENGTH: Record<1 | 2 | 3, string> = {
 /** The same for a chosen audience: stronger readers get room for a line and its evaluation. */
 const AUDIENCE_LENGTH: Record<Audience, string> = {
   beginner: 'Write one or two short sentences.',
-  club: 'Write two or three sentences: the idea of the move, the reason seen on the board, and what follows from it.',
+  club: 'Write two sentences, three at most: the judgement or the idea, and what follows from it.',
   fm: 'Write two or three dense sentences.',
   im: 'Write two to four dense sentences.',
   gm: 'Write one to four sentences, no more than the point needs.',
@@ -106,6 +107,14 @@ const VOICE = [
   'Do not begin with the number of the move or by repeating its notation, and vary how the remarks begin. No headings or labels, no "Rule:" and no moral unless one is asked for.',
   'Do not explain why a player did something unless the board shows it.',
 ].join(' ')
+/** What the annotated games of the books do and the first remarks of the model did not (measured on those games). */
+const LESSONS = [
+  'Tell the thread of the game, not the geometry of the piece. "From there it looks at b7 and covers d4" is not a comment: name at most one such relation, and only when the point rests on it.',
+  'Begin with the judgement or the idea: whom the move really helps ("active in looks only: it is Black who gains room on the queenside"), what it prevents, which exchange it avoids or seeks and why, which plan it goes on with or gives up. The moves that led here show the plan of each side: say when a move continues it, and when a plan is pursued too long.',
+  'Look ahead with what is known: the threat, the best answer, how the game went on. Say what the move sets in motion and whether the game bore it out; when the opponent missed the best answer, say what could have been. A move that comes later is told as coming later, never as if it were on the board. Do not recount the next moves ("the game went on with …"): name one of them only as the proof of an idea or of its failure.',
+  'Give each moment its weight: say it when the move decides the game, or lets a win slip, or was the last chance to change course. When little happens, one sentence is enough. Who stands better is what the verdict says, not more; in the opening give the idea of the move, not percentages of games.',
+  'Every reason must be checkable: the weakness, the square, the tempo or the line that makes the judgement true. A judgement without its reason ("gains space", "keeps the balance") is filler.',
+].join(' ')
 /** Colours as a book names them. */
 const COLOURS: Record<string, string> = { es: 'Call the players "las blancas" and "las negras", never "el blanco" or "el negro".', de: 'Call the players "Weiß" and "Schwarz".' }
 
@@ -158,6 +167,7 @@ export function momentFactsText(f: MomentFacts): string {
     const refuted = numberLine([f.trap.san, ...f.trap.line], f.moveNumber, f.color)
     lines.push(`Natural move that fails: ${f.trap.san}. It looks good because it takes material, but: ${refuted}, and ${f.trap.verdict}.`)
   }
+  if (f.ahead?.facts.length) lines.push(`The course of the game: ${f.ahead.facts.join(' ')}`)
   if (f.long?.length) lines.push(`Long view, true of the rest of this game: ${f.long.join(' ')}`)
   if (f.examples?.length) lines.push(`How annotators explained similar positions of other games (for the kind of idea only; their moves and pieces are not in this position): ${f.examples.map((e) => `"${e}"`).join(' ')}`)
   if (f.focus) lines.push(`Write about: ${f.focus}`)
@@ -191,7 +201,7 @@ export function momentCommentPrompt(facts: MomentFacts, options: MomentPromptOpt
       ...(style ? [
         MOMENT_COMMENT_SYSTEM.replace(JSON_ONLY, CLAIMS_JSON).replace(TAKE_AWAY, '')
           .replace(NO_FIGURES, style.figures ? `Engine figures may be written when they carry the point, always from White's side as books print them: ${whiteFigures(facts).join(', ')}. Copy them with their sign.` : NO_FIGURES),
-        VOICE, ...(COLOURS[options.lang] ? [COLOURS[options.lang]] : []), style.brief,
+        VOICE, LESSONS, ...(COLOURS[options.lang] ? [COLOURS[options.lang]] : []), style.brief,
       ] : [MOMENT_COMMENT_SYSTEM]),
       `Write the remark in ${langName(options.lang)}. ${options.audience && options.level > 1 ? AUDIENCE_LENGTH[options.audience] : LENGTH[options.level]}`,
       `Write every move you mention in the piece letters of ${langName(options.lang)}: ${letters}. Outside a move, write the name of the piece, never its letter. Mention only moves listed in the facts.`,
@@ -246,13 +256,18 @@ export function parseClaims(answer: string): BoardClaim[] {
   }
 }
 
+/** The lines the facts speak of, each from its position. */
+function linesOf(f: MomentFacts): Line[] {
+  const own = [f.played.map((s) => s.label.replace(/^\d+\.+/, '')), f.best?.line ?? [], f.second?.line ?? [], f.trap ? [f.trap.san, ...f.trap.line] : []]
+  return [...own.map((moves) => ({ fen: f.fen, moves })), ...(f.ahead?.lines ?? [])]
+}
+
 /** The boards a remark may speak of: before and after the move, and along the lines given. */
 function boardsOf(f: MomentFacts): string[] {
   const out = new Set([f.fen, f.fenAfter])
-  const lines = [f.played.map((s) => s.label.replace(/^\d+\.+/, '')), f.best?.line ?? [], f.second?.line ?? [], f.trap ? [f.trap.san, ...f.trap.line] : []]
-  for (const line of lines) {
-    const chess = new Chess(f.fen)
-    for (const san of line) {
+  for (const { fen, moves } of linesOf(f)) {
+    const chess = new Chess(fen)
+    for (const san of moves) {
       try { chess.move(san.replace(/[!?]+$/, '')) } catch { break }
       out.add(chess.fen())
     }
@@ -291,11 +306,10 @@ function placedPieces(f: MomentFacts): Set<string> {
   const add = (chess: Chess) => {
     for (const row of chess.board()) for (const sq of row) if (sq) out.add(sq.type + sq.square)
   }
-  const lines = [f.played.map((s) => s.label.replace(/^\d+\.+/, '')), f.best?.line ?? [], f.second?.line ?? [], f.trap ? [f.trap.san, ...f.trap.line] : []]
-  for (const line of lines) {
-    const chess = new Chess(f.fen)
+  for (const { fen, moves } of linesOf(f)) {
+    const chess = new Chess(fen)
     add(chess)
-    for (const san of line) {
+    for (const san of moves) {
       try { chess.move(san.replace(/[!?]+$/, '')) } catch { break }
       add(chess)
     }
@@ -360,33 +374,65 @@ export function momentInsights(plies: PlyInput[], review: GameReview, coach: Rec
   return [...new Set([...(said ? [said] : []), ...ideas.filter((t) => t && !said?.includes(t))])].slice(0, 5)
 }
 
+/** What is wrong with an answer, and the remark it gives. */
+function readRemark(facts: MomentFacts, options: MomentPromptOptions, answer: string): { comment: string; problems: string[] } {
+  try {
+    const comment = localLetters(parseMomentComment(answer), options.lang)
+    const problems = validateMomentComment(facts, comment, options.lang, options.audience)
+    if (options.audience) problems.push(...falseClaims(boardsOf(facts), parseClaims(answer)).map((c) => `false on the board: ${claimText(c)}`))
+    return { comment, problems }
+  } catch (error) {
+    return { comment: '', problems: [(error as Error).message] }
+  }
+}
+
+/** A request answered, checked, and asked for once more naming what was wrong. Null when neither will do. */
+async function checkedRemark(
+  request: LlmRequest, facts: MomentFacts, options: MomentPromptOptions, complete: (request: LlmRequest) => Promise<LlmResult>,
+): Promise<string | null> {
+  const answer = await complete(request)
+  const first = readRemark(facts, options, answer.text)
+  if (!first.problems.length) return first.comment
+  const again = await complete({
+    ...request,
+    messages: [
+      ...request.messages,
+      { role: 'assistant', text: answer.text },
+      { role: 'user', text: `That remark cannot be used: ${first.problems.join('; ')}. Write it again without those problems, with the same JSON.` },
+    ],
+  })
+  const second = readRemark(facts, options, again.text)
+  return second.problems.length ? null : second.comment
+}
+
 /** The remark of one moment: asked for, checked, and asked for once more naming what was wrong. Null when neither will do. */
-export async function writeMomentComment(
+export function writeMomentComment(
   facts: MomentFacts, options: MomentPromptOptions, complete: (request: LlmRequest) => Promise<LlmResult>,
 ): Promise<string | null> {
+  return checkedRemark(momentCommentPrompt(facts, options), facts, options, complete)
+}
+
+/** The request for the final remark out of two drafts, for an editor who holds them against the facts. */
+export function editorPrompt(facts: MomentFacts, options: MomentPromptOptions, drafts: string[]): LlmRequest {
   const request = momentCommentPrompt(facts, options)
-  let answer = await complete(request)
-  for (let attempt = 0; ; attempt++) {
-    let comment = ''
-    let problems: string[]
-    try {
-      comment = localLetters(parseMomentComment(answer.text), options.lang)
-      problems = validateMomentComment(facts, comment, options.lang, options.audience)
-      if (options.audience) problems.push(...falseClaims(boardsOf(facts), parseClaims(answer.text)).map((c) => `false on the board: ${claimText(c)}`))
-    } catch (error) {
-      problems = [(error as Error).message]
-    }
-    if (problems.length === 0) return comment
-    if (attempt > 0) return null
-    answer = await complete({
-      ...request,
-      messages: [
-        ...request.messages,
-        { role: 'assistant', text: answer.text },
-        { role: 'user', text: `That remark cannot be used: ${problems.join('; ')}. Write it again without those problems, with the same JSON.` },
-      ],
-    })
+  return {
+    ...request,
+    system: `${request.system}\n${[
+      'You are now the editor: two drafts of the remark are given after the facts. First hold every statement of each draft against the facts, one by one: who attacks or defends what, who gains material, who stands better, whether a move wins or loses, whether something came true. Whatever the facts do not show is false for you.',
+      'Then keep the draft whose point matters more and give its final version: without its false or empty statements, with a better reason of the other draft when it is true, and nothing new of your own. Do not make it longer, and do not mention the drafts.',
+    ].join(' ')}`,
+    messages: [{ role: 'user', text: `${request.messages[0].text}\n\n${drafts.map((d, i) => `Draft ${i + 1}: ${d}`).join('\n')}` }],
   }
+}
+
+/** The remark of a moment written twice and settled by an editor; the first good draft when the editor's will not do. */
+export async function writeEditedComment(
+  facts: MomentFacts, options: MomentPromptOptions, complete: (request: LlmRequest) => Promise<LlmResult>,
+): Promise<string | null> {
+  const write = () => writeMomentComment(facts, options, complete)
+  const drafts = (await Promise.all([write(), write().catch(() => null)])).filter((d): d is string => !!d)
+  if (!drafts.length) return null
+  return (await checkedRemark(editorPrompt(facts, options, drafts), facts, options, complete).catch(() => null)) ?? drafts[0]
 }
 
 /** The one thing worth saying about the move: remarks that try to say everything say nothing. */
@@ -476,10 +522,11 @@ export async function writeGameRemarks(args: GameRemarksArgs): Promise<{ remarks
           ...(trap ? { trap } : {}),
         }
         if (args.theory && i < THEORY_PLIES) facts.theory = await args.theory(plies, i).catch(() => undefined)
+        facts.ahead = await foresight(plies, i, style.linePlies, args.analyse, args.depth)
         facts.focus = remarkFocus(facts, review.moves[i].quality, long)
         if (args.similar) facts.examples = await args.similar(facts).catch(() => [])
         const said = Object.keys(remarks).map(Number).sort((a, b) => b - a).filter((p) => p <= i).slice(0, 4).map((p) => remarks[p])
-        const comment = await writeMomentComment(facts, { lang, level, audience, said }, complete)
+        const comment = await writeEditedComment(facts, { lang, level, audience, said }, complete)
         if (comment) remarks[i + 1] = comment
       } catch {
         // The template remark stays; only a stop ends the run.

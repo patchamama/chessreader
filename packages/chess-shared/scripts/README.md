@@ -206,6 +206,24 @@ node scripts/check-standardised.mjs <comments.sqlite>        # lists wrong moves
 node scripts/check-standardised.mjs <comments.sqlite> --fix  # removes them; run the rewriting again
 ```
 
+### Conditions: in which other games a comment holds
+
+A position is reached by many games, but a comment may judge the move that led
+to it, lean on the moves before, or tell what followed in its own game.
+`comment-conditions.mjs` reads each comment next to the real continuation of its
+game and stores what it needs in `position_comments.applies`; the build writes
+it as `when` and the app shows the comment only where it is met.
+
+```sh
+npm run build
+node scripts/comment-conditions.mjs <copy of comments.sqlite> --model <name> --base-url <url> [--key <key>] [--reasoning none] [--concurrency 4]
+node scripts/comment-conditions.mjs <copy of comments.sqlite> --check   # every condition must hold in the comment's own game
+```
+
+It can be stopped and run again: a comment with a value is skipped. Each unit
+of `--concurrency` makes two requests at once, now and then up to five.
+Conditions survive a rebuild like the translations.
+
 ### Comparing the books with the original games
 
 Three scripts of `apps/web/scripts`, run from `apps/web`: `book-games.ts` writes
