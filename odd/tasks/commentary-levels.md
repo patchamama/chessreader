@@ -34,10 +34,10 @@ Constraints: book text is copyrighted, so excerpts stay out of git and of any pu
 - [x] T5 (S5, S10) External resources, checked against the live services. Inline. Evidence: report, section Recursos; services answered 2026-12-25.
 - [x] T6 (S6) Original games against book games; suggested corrections. Inline. Evidence: 48e7db9; 24 sure and 92 to check, none applied.
 - [x] T7 (S8, S9, S10) Permanent report with questions and answers, `show_inform.sh` / `.bat`. Inline. Evidence: docs/inform, show_inform.sh tested; show_inform.bat written but not run (no Windows here).
-- [ ] T8 (S11) Standardised comments: compare models, redo them in a copy of the database. Inline.
+- [x] T8 (S11) Standardised comments: compare models, redo them in a copy of the database. Inline. Evidence: 21,086 texts, 1,523 dropped, 109 without a text (64 refused, 45 empty answers); 40 read by eye.
 - [x] T9 (S12) The same models as commentator, in the blind exercise. Inline. Evidence: glm5.3-flash 31/34 and 20/34, deepseek-v4-flash 30/38 and 18/38, 12% false claims both.
-- [ ] T10 (S13) Resources repository: rebuilt comments on local branch `feat/rebuilt-comments` (6bff4af, validate --deep 0 errors), standardised texts pending; not pushed. Inline.
-- [ ] T11 (S14, S15) `check-standardised.mjs`, stricter move check while writing, `--again-same`; run on the finished database. Inline.
+- [x] T10 (S13) Resources repository, local branch `feat/rebuilt-comments` (6bff4af, 306df08). Inline. Evidence: originals identical, validate --deep 0 errors, 1 warning (53 MB epub, already there). Not pushed: waits for the user.
+- [x] T11 (S14, S15) `check-standardised.mjs`, stricter move check while writing, `--again-same`. Inline. Evidence: aa80eb0 and the next fix; 21,086 texts checked, 0 with a move outside the original; 7,913 asked again, 2,266 still equal (median 16 words).
 
 ## Log
 
@@ -56,3 +56,4 @@ Constraints: book text is copyrighted, so excerpts stay out of git and of any pu
 - L6 2026-12-25 user (verbatim): "hacer al final un test de que las jugadas que se  comentan o encuentran en las normalizaciones aparezcan también en los comentarios originales, sino coinciden, hay que volver a generar la normalización." and "tambien volver a repetir todas las que coinciden el original del resultado de la normalizacion"
 - 2026-12-25: the model server stopped at 15:13 and 20,027 comments failed; none written was lost, the script now waits and the run was resumed.
 - 2026-12-25: first look at 13,544 texts: no invented square, 23 with another piece or number (the old check did not compare pieces). 5,651 of 13,602 equal to the original. Trial of the second look: 12 of 13 rewritten, 1 kept. `finish.sh` runs both after the first pass.
+- 2026-12-25: rebuilding failed when two games share a comment on the same position; fixed with a test. Next: the user decides pushing the resources branch, v0.152.0 and the 24 sure errata.
