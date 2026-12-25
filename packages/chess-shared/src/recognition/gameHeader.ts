@@ -29,6 +29,8 @@ export interface GameHeader {
 const NUMBER = /^(?:Partida|Game|Partie|Spiel)\s+(?:n[º°o.]\s*)?(\d{1,4})\.?$/i
 const ECO_LINE = /^(.{3,80}?)\s*\(([A-E]\d{2})\)\.?$/
 const OPENING_WORDS = /^(?:Defensa|Apertura|Gambito|Ataque|Sistema|Variante|Contragambito|Opening|Defence|Defense|Gambit|Attack|System|Variation|Counter-?gambit|Verteidigung|Eröffnung|Gambit|Angriff)\b/i
+/** Words that open the name of an opening or an event, never a player: "Defensa Caro-Kann", "Match Ucrania-Rusia". */
+export const NOT_A_PLAYER = /^(?:Defensa|Apertura|Gambito|Contragambito|Variante|Sistema|Ataque|Campeonato|Torneo|Match|Copa|Olimpiada|Interzonal|Defen[cs]e|Opening|Gambit|Variation|System|Attack|Championship|Tournament|Verteidigung|Er[öo]ffnung|Turnier|Partida|Game|Partie|Diagrama?)(?!\p{L})/iu
 const DATE = /\b(\d{1,2})\.(\d{1,2})\.(1[5-9]\d\d|20\d\d)\b/
 const YEAR = /\b(1[5-9]\d\d|20\d\d)\b/
 const NAME = "[A-ZÁÉÍÓÚÑÄÖÜÇŠŽČ][A-Za-zÁÉÍÓÚÑÄÖÜÇŠŽČáéíóúñäöüßçšžčćłńśźżàèìòùâêîôûëïÿ.'’ ]{0,38}"
@@ -66,7 +68,7 @@ export function parseGameHeader(lines: string[]): GameHeader | null {
       if (place) h.place = place
       seen.add('date')
     }
-    else if (!seen.has('players') && !/\d/.test(l) && (m = PAIR.exec(l) ?? HYPHENATED.exec(l)) && m[1].trim().length > 2 && m[2].trim().length > 2) {
+    else if (!seen.has('players') && !/\d/.test(l) && (m = PAIR.exec(l) ?? HYPHENATED.exec(l)) && m[1].trim().length > 2 && m[2].trim().length > 2 && !NOT_A_PLAYER.test(m[1])) {
       h.white = tidy(m[1]); h.black = tidy(m[2]); seen.add('players')
     }
     else if ((!seen.has('event') || eventWithoutYear) && (m = YEAR.exec(l)) && l.length <= 90) {

@@ -81,7 +81,7 @@ const LETTER = { '♔': 'K', '♕': 'Q', '♖': 'R', '♗': 'B', '♘': 'N', '�
 /** The key of a game in originals.json: its main line in plain SAN, as name_games.py writes it. */
 const lineKey = (tree) => tree.mainline.map((id) => tree.nodes.get(id).san.replace(/[♔-♟]/g, (c) => LETTER[c] ?? c).replace(/[!?]+$/, '').replace(/0-0-0/, 'O-O-O').replace(/0-0/, 'O-O')).join(' ');
 /** "Nimzowitsch, Aaron" → "Aaron Nimzowitsch". */
-const plainName = (name) => name.replace(/^([^,]+),\s*(.+)$/, '$2 $1').trim();
+const plainName = (name) => name.replace(/^([^,]+),\s*(.+)$/, '$2 $1').replace(/\s+/g, ' ').trim();
 const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
 const base = manifestPath.replace(/[^/]*$/, '') || '.';
 const PAGE_SIZE = 2000; // comments per comments-index page

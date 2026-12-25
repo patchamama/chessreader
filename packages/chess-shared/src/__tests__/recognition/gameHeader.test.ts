@@ -37,3 +37,10 @@ describe('game header lines before a game (books)', () => {
     })
   })
 })
+
+describe('parseGameHeader: openings and matches are not players', () => {
+  it('reads the opening, or the event, and keeps the players of the other line', () => {
+    expect(parseGameHeader(['L. Portisch-T. Petrosian', 'Defensa Pirc-Ufimtsev'])).toMatchObject({ white: 'L. Portisch', black: 'T. Petrosian', opening: 'Defensa Pirc-Ufimtsev' })
+    expect(parseGameHeader(['Match Ucrania-Rusia'])?.white).toBeUndefined()
+  })
+})

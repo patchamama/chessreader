@@ -9,6 +9,7 @@
  * game that the reader can open like any other book page.
  */
 
+import { NOT_A_PLAYER } from '../recognition/gameHeader.js';
 import { Chess, type Square, type PieceSymbol, type Color as ChessColor } from 'chess.js';
 import { attacksFrom, type MoveQuality } from './commentCues.js';
 import type { Lang } from './concepts.js';
@@ -1408,11 +1409,9 @@ export function extractPlayers(text: string): Players {
   const firstMove = text.search(/(?:^|\s)1\.\s*[a-hNBRQKO♔-♟]/);
   const heading = (firstMove >= 0 ? text.slice(0, firstMove) : text.slice(0, 300)).split('\n').filter((l) => l.trim());
   const NAME = "[A-ZÁÉÍÓÚÑÄÖÜ][\\p{L}.'’-]*(?: +[A-ZÁÉÍÓÚÑÄÖÜ][\\p{L}.'’-]*){0,3}";
-  // "Defensa Caro-Kann", "Match Ucrania-Rusia": an opening or an event, not two players.
-  const NOT_NAME = /^(?:Defensa|Apertura|Gambito|Contragambito|Variante|Sistema|Ataque|Campeonato|Torneo|Match|Copa|Olimpiada|Interzonal|Defen[cs]e|Opening|Gambit|Variation|System|Attack|Championship|Tournament|Verteidigung|Er[öo]ffnung|Variante|Turnier|Partida|Game|Partie|Diagrama?)(?!\p{L})/u;
   for (const line of heading.reverse()) {
     const m = new RegExp(`(${NAME})\\s+(?:[–—-]|vs\\.?|contra)\\s+(${NAME})`, 'u').exec(line);
-    if (m && !NOT_NAME.test(m[1])) return { white: clean(m[1]), black: clean(m[2]) };
+    if (m && !NOT_A_PLAYER.test(m[1])) return { white: clean(m[1]), black: clean(m[2]) };
   }
   return { white: null, black: null };
 }
