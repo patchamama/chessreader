@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { moveKeys, translateComments, validateRewrite } from './translate-comments.mjs'
+import { leftovers, moveKeys, translateComments, validateRewrite } from './translate-comments.mjs'
 
 // Vite 5 cannot resolve the node:sqlite builtin, so it is loaded with require.
 const { DatabaseSync } = createRequire(import.meta.url)('node:sqlite')
@@ -371,5 +371,23 @@ describe('v3: asking again and doing it over', () => {
     expect(rows()).toEqual([{ comment_id: 1, lang: 'de', text: 'bleibt' }, { comment_id: 2, lang: 'en', text: 'After 12...♘b6 the knight eyes c4 and d5.' }])
     await run({ ...V3, redo: true }, fetchImpl)
     expect(calls).toHaveLength(1)
+  })
+})
+
+describe('leftovers: what a rewrite may not turn round or add', () => {
+  const of = (original, text, lang = 'es') => leftovers(text, { lang, original })
+  it('names a rewrite that speaks of the other side', () => {
+    expect(of('Las blancas tienen una presión tangible en caso de obstinarse con 25…♖ae8.', 'Las negras tienen una presión tangible si se obstinan con 25…♖ae8.').join()).toContain('the other side')
+    expect(of('White keeps the pressure.', 'Black keeps the pressure.', 'en').join()).toContain('the other side')
+  })
+  it('lets a player become a side, and both sides stay', () => {
+    expect(of('Tal quiere atacar.', 'Las negras quieren atacar.')).toEqual([])
+    expect(of('Las blancas atacan.', 'Las blancas atacan y las negras se defienden.')).toEqual([])
+    expect(of('El alfil de casillas negras domina.', 'Las blancas dominan con el alfil.')).toEqual([])
+  })
+  it('names an extra pawn or piece that the original does not mention', () => {
+    expect(of('Las negras se rinden.', 'Las negras se rinden: las blancas tienen un peón de más.').join()).toContain('material')
+    expect(of('Las blancas tienen un peón de más.', 'Las blancas cuentan con un peón de más.')).toEqual([])
+    expect(of('Con peón de ventaja, ganan las blancas.', 'Las blancas ganan con un peón de más.')).toEqual([])
   })
 })

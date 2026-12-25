@@ -135,9 +135,23 @@ export function universalPromptV3(c) {
 
 const REFERENCE = /(?<![\p{L}])(?:(?:v[eé]ase|ver|see|siehe|voir)\s+(?:la\s+|the\s+|die\s+)?(?:partidas?|games?|diagramas?|diagrams?|p[aá]g|page|note|nota|tomo|volume|next note)|partidas?\s+n[uú]ms?\.?\s*\d+|(?:game|partie)\s+(?:no\.?\s*)?\d+\b|tomo\s+[IVX\d]+|(?:next|previous) note|Stockfish\s*[\d.]*\s*eval)/iu
 
-/** What still ties a rewrite to the game or book it came from; [] when nothing does. */
-export function leftovers(text, { lang, players = [] } = {}) {
+const WHITE_SIDE = /(?<![\p{L}])(?:las blancas|el blanco|White|Weiß|les Blancs)(?![\p{L}])/iu
+const BLACK_SIDE = /(?<![\p{L}])(?:las negras|el negro|Black|Schwarz|les Noirs)(?![\p{L}])/iu
+const EXTRA = /(?:pe[oó]n(?:es)?|pieza|calidad|torre|alfil|caballo)\s+de\s+(?:más|menos|ventaja)|(?:pawns?|piece|exchange|rook|knight|bishop)\s+(?:up|down|ahead|more)|(?:extra|additional)\s+(?:pawn|piece)|ventaja (?:material|de material|de calidad)|Mehrbauer/iu
+
+/**
+ * What makes a rewrite unusable; [] when nothing does: it is still tied to the
+ * game or book it came from or, against its `original`, it speaks of the other
+ * side or adds an advantage in material.
+ */
+export function leftovers(text, { lang, players = [], original } = {}) {
   const problems = []
+  if (original !== undefined) {
+    const [w, b] = [WHITE_SIDE.test(original), BLACK_SIDE.test(original)]
+    if (w !== b && WHITE_SIDE.test(text) === b && BLACK_SIDE.test(text) === w) problems.push('it speaks of the other side: the original says ' + (w ? 'White' : 'Black'))
+    const extra = EXTRA.exec(text)
+    if (extra && !EXTRA.test(original)) problems.push(`it adds a material advantage the original does not mention: "${extra[0]}"`)
+  }
   const reference = REFERENCE.exec(text)
   if (reference) problems.push(`it still refers to the book or its source: "${reference[0]}"`)
   if (lang === 'es' && /(?<![\p{L}])(?:White|Black)(?![\p{L}])/u.test(text)) problems.push('it says White or Black instead of las blancas or las negras')
@@ -366,7 +380,7 @@ export async function translateComments(opts, { fetchImpl = fetch, sleep = (ms) 
       } else {
         line.proposal = parsed.text
         line.problems = validateRewrite(source, line.proposal, { removal: opts.v2 && action === 'universal' ? opts.removal ?? 'moderate' : 'strict', move: moveLabel(c) })
-        if (opts.v3 && action === 'universal') line.problems.push(...leftovers(line.proposal, { lang: c.lang, players: [c.white, c.black] }))
+        if (opts.v3 && action === 'universal') line.problems.push(...leftovers(line.proposal, { lang: c.lang, players: [c.white, c.black], original: c.text }))
         if (line.problems.length && retry) {
           const more = [{ role: 'assistant', content: answer.content }, { role: 'user', content: `That text cannot be used: ${line.problems.join('; ')}. Write it again without those problems, with the same JSON.` }]
           return propose(c, action, lang, { ...prompt, more }, source, config, false)
