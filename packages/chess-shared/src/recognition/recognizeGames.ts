@@ -107,9 +107,9 @@ const cyrillicSquares = (text: string): string => text.replace(/[\u0430\u0441\u0
  * A rank digit that a scan read as a letter ("25. Reí" for Re1, "11.CxdS" for Cxd5):
  * one of them left the rest of the game without a board. Only where a move stands
  * (after a number, a square or castling), and a word such as "Tal" or "Del" only
- * when another move follows it.
+ * when another move follows it. A bare "el", "al" or "del" is always a word.
  */
-const SCANNED_RANK_RE = /(?<=(?:\d\.{1,3}|\u2026|[a-h][1-8][+#!?]*|[0O]-[0O][+#!?]*)[ \t]*)([RDTACKQBN\u2654-\u265F]?[a-h1-8]?x?[a-h])([\u00EDlIS])(?=[+#!?]*(?:[\s.,;:)]|$))/g;
+const SCANNED_RANK_RE = /(?<=(?:\d\.{1,3}|\u2026|[a-h][1-8][+#!?]*|[0O]-[0O][+#!?]*)[ \t]*)((?:[RDTACKQBN\u2654-\u265F][a-h1-8]?x?|[a-h]x)[a-h](?=[\u00EDlIS])|[a-h](?=S))([\u00EDlIS])(?=[+#!?]*(?:[\s.,;:)]|$))/g;
 const WORD_SQUARE_RE = /^(?:[TDNB]el|Tal|Bal|Cal)$/;
 const MOVE_NEXT_RE = /^[+#!?]*[ \t]+(?:\d{1,3}\.|[0O]-[0O]|[RDTACKQBN\u2654-\u265F]?[a-h1-8]?x?[a-h][1-8])/;
 const scannedRanks = (text: string): string =>

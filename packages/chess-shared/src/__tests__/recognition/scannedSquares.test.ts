@@ -23,4 +23,10 @@ describe('a scanned rank digit read as a letter', () => {
     const sans = sansOf('1.e4 e5 2.Cf3 Cc6 3.Ab5 a6\n1. Tal 11 2. Keres 10. Del torneo de Bled');
     expect(sans).toEqual(['e4', 'e5', 'Nf3', 'Nc6', 'Bb5', 'a6']);
   });
+
+  it.each(['el', 'del', 'al'])('does not read the word "%s" after a move as a square', (word) => {
+    const { tree } = recognizeGames(`1.e4 e5 2.Cf3 Cc6. ${word} mejor plan 3.Ab5 a6 ${word} final`)[0];
+    expect([...tree.nodes.values()].map((n) => n.san)).toEqual(['e4', 'e5', 'Nf3', 'Nc6', 'Bb5', 'a6']);
+    expect(tree.errors).toEqual([]);
+  });
 });
