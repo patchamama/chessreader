@@ -14,6 +14,7 @@ export type BoardTheme =
   | 'purple'    // purple
   | 'gray'      // monochrome
   | 'coral'     // coral / cream
+  | 'petrol'    // petrol teal / chalk
 
 export const BOARD_THEMES: Record<BoardTheme, { light: string; dark: string; label: string }> = {
   classic: { light: '#f0d9b5', dark: '#b58863', label: 'Classic' },
@@ -22,6 +23,7 @@ export const BOARD_THEMES: Record<BoardTheme, { light: string; dark: string; lab
   purple:  { light: '#e8d9f0', dark: '#8e55a0', label: 'Purple' },
   gray:    { light: '#e0e0e0', dark: '#7a7a7a', label: 'Gray' },
   coral:   { light: '#fef0e6', dark: '#cc7755', label: 'Coral' },
+  petrol:  { light: '#e6eeea', dark: '#5b8c90', label: 'Petrol' },
 }
 
 export type EvalBarDirection = 'horizontal' | 'vertical'
@@ -85,11 +87,13 @@ export interface EpubLayout {
 
 export type EngineVariations = 1 | 2 | 3
 
-export type AppTheme = 'light' | 'dark'
+export type AppTheme = 'light' | 'dark' | 'petrol'
 
-export const APP_THEME_PRESETS: Record<AppTheme, { bgColor: string; textColor: string; label: string }> = {
+/** A theme with a `boardTheme` is a full skin: choosing it also changes the board. */
+export const APP_THEME_PRESETS: Record<AppTheme, { bgColor: string; textColor: string; label: string; boardTheme?: BoardTheme }> = {
   light: { bgColor: '#ffffff', textColor: '#1a1a1a', label: 'Light' },
   dark:  { bgColor: '#1a1a1a', textColor: '#e8e8e8', label: 'Dark'  },
+  petrol: { bgColor: '#f1f5f3', textColor: '#14292c', label: 'Petrol', boardTheme: 'petrol' },
 }
 
 export type PieceTheme =
@@ -434,6 +438,7 @@ export const useSettingsStore = create<SettingsStore>()(
           appTheme: theme,
           bgColor: APP_THEME_PRESETS[theme].bgColor,
           textColor: APP_THEME_PRESETS[theme].textColor,
+          boardTheme: APP_THEME_PRESETS[theme].boardTheme ?? s.boardTheme,
         })),
       reset: () => set({ ...DEFAULT }),
     }),

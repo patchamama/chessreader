@@ -247,7 +247,7 @@ export default function SettingsPanel({ onClose }: SettingsPanelProps) {
         {/* App theme */}
         <label className={labelClass}>App theme</label>
         <div className="flex gap-2">
-          {(['light', 'dark'] as AppTheme[]).map((t) => (
+          {(Object.keys(APP_THEME_PRESETS) as AppTheme[]).map((t) => (
             <button
               key={t}
               onClick={() => s.applyAppTheme(t)}
