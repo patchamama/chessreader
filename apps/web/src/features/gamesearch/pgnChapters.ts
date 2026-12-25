@@ -1,5 +1,6 @@
 import type { Chapter } from '../library/api/libraryApi'
 import { bracesToParagraphs } from '../library/utils/commentLayout'
+import { nagSigns } from '../library/utils/nagSigns'
 import { boardSvgDataUrl } from '../library/utils/boardSvg'
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -36,7 +37,7 @@ export function pgnToChapters(pgn: string, { fromPosition = false }: { fromPosit
     const title = tag('ChapterName') || players || tag('Event') || 'Game'
     const where = [tag('Event'), tag('Site'), tag('Date').replace(/\.\?\?/g, '')]
       .filter((v) => v && v !== '?' && !/^https?:/.test(v)).join(', ')
-    const moves = movetext
+    const moves = nagSigns(movetext)
       .replace(/\[%[^\]]*\]/g, '')
       .replace(/\{\s*\}/g, '')
       .replace(/\s+/g, ' ')

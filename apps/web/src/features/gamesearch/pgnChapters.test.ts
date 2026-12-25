@@ -45,6 +45,9 @@ describe('pgnToChapters', () => {
     // Games open with the comments as paragraphs (the way books print them), not in braces.
     expect(html).toContain('<p>The Philidor &lt;Defence&gt;.</p>')
     expect(html).not.toContain('{')
+    // Annotation codes read as the signs a book prints.
+    expect(html).toContain('Bg4?!')
+    expect(html).not.toMatch(/\$\d/)
     expect(html).toContain('Morphy, Paul — Duke &amp; Count')
   })
 
