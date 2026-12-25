@@ -266,6 +266,18 @@ describe('writeGameRemarks for a chosen reader (S4)', () => {
     expect(intro).toBe('The fight is about f7.')
   })
 
+  it('tells a trap that lasts several moves only once', async () => {
+    // White can take the loose pawn on e5 at every move and always loses to the same reply.
+    const sans = ['e4', 'e5', 'Nf3', 'a6', 'a3', 'h6', 'h3', 'b6', 'c3', 'Bb7', 'g3', 'g6', 'b4', 'b5', 'h4', 'h5', 'Bg2', 'c6', 'Rh2', 'a5']
+    const game = buildPlies(sans, flat(sans.length, 0))
+    const told: string[] = []
+    await writeGameRemarks({ ...base, plies: game, review: reviewGame(game), audience: 'beginner',
+      analyse: async () => [{ idx: 1, depth: 1, scoreCp: 600, pv: ['a8a7'] }],
+      complete: async (r) => { const m = /Natural move that fails: (\S+)/.exec(r.messages[0].text); if (m) told.push(m[1]); return { text: '{"comment": "Black develops.", "claims": []}', model: 'fake' } } })
+    expect(told.length).toBeGreaterThan(0)
+    expect(new Set(told).size).toBe(told.length)
+  })
+
   it('reads no claims from an answer without them', () => {
     expect(parseClaims('{"comment": "x"}')).toEqual([])
     expect(parseClaims('not json')).toEqual([])

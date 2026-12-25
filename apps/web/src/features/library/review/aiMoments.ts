@@ -424,6 +424,7 @@ export async function writeGameRemarks(args: GameRemarksArgs): Promise<{ remarks
   const materials = materialByPly(plies)
   const coach = coachGame(plies, review, { focus: 'both', level: 3, lang: 'en' }).remarks
   const told = new Set<string>()
+  const trapsTold = new Set<string>()
   // The long view is shared out first, in the order of the game: each fact at the first moment that shows it.
   const jobs = moments.map((i) => {
     const long = longView(plies, i, 8).filter((f) => !told.has(longKey(f))).slice(0, 2)
@@ -440,7 +441,11 @@ export async function writeGameRemarks(args: GameRemarksArgs): Promise<{ remarks
       if (signal?.aborted) throw aborted()
       const base = momentFacts(plies, i, { materials })
       try {
-        const trap = args.analyse ? await findTrap(plies[i], args.analyse, args.depth ?? 14, style.linePlies) : undefined
+        const found = args.analyse ? await findTrap(plies[i], args.analyse, args.depth ?? 14, style.linePlies) : undefined
+        // A trap that stays on the board for several moves is told once.
+        const trapKey = found && `${plies[i].color} ${found.san} ${found.line[0] ?? ''}`
+        const trap = trapKey && !trapsTold.has(trapKey) ? found : undefined
+        if (trapKey) trapsTold.add(trapKey)
         const facts: MomentFacts = {
           ...base, best: cut(base.best), second: base.second && { ...base.second, line: base.second.line.slice(0, style.linePlies) },
           board: boardWords(base.fen), effects: moveEffects(base.fen, base.san),

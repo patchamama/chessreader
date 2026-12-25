@@ -303,4 +303,26 @@ describe('GameReviewPanel', () => {
     spyPos.mockRestore()
     useSettingsStore.setState({ commentDbUrl: '' })
   })
+
+  it('writes the AI commentary for the reader chosen, with the engine lines and the remarks in the book', async () => {
+    const answer = JSON.stringify({ comment: 'Black forgets f7, where the queen and the bishop meet.', claims: [] })
+    const asked: string[] = []
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      if (!String(url).includes('chat/completions')) return new Response('', { status: 401 })
+      asked.push(String(init?.body))
+      return new Response(JSON.stringify({ choices: [{ message: { content: answer }, finish_reason: 'stop' }] }), { status: 200 })
+    }))
+    useSettingsStore.setState({ aiProvider: 'openai-compatible', aiBaseUrl: 'http://llm.test/v1', aiKey: 'k', aiModel: 'm' })
+    renderPanel()
+    fireEvent.click(screen.getByRole('button', { name: 'Review and comment the game' }))
+    const audience = await screen.findByLabelText('Written for')
+    expect(audience).toHaveValue('club')
+    fireEvent.change(audience, { target: { value: 'fm' } })
+    expect(useSettingsStore.getState().commentAudience).toBe('fm')
+    fireEvent.click(screen.getByRole('button', { name: /Comment with a language model/ }))
+    await waitFor(() => expect(screen.getByText('annotated book')).toBeInTheDocument())
+    expect(asked[0]).toContain('FIDE master strength')
+    expect(useExternalBookStore.getState().chapters[0].html).toContain('Black forgets f7')
+    useSettingsStore.setState({ aiKey: '', aiModel: '', aiBaseUrl: '', commentAudience: 'club' })
+  })
 })
