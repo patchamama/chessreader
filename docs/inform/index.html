@@ -79,6 +79,10 @@ code{font:15px/1.4 ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
 <li>El motor y el tablero comprueban ataques, clavadas, defensas, columnas, piezas y cifras. Un plan equivocado puede pasar.</li>
 <li>Los niveles cambian el detalle y las variantes más que el tono.</li>
 <li>Comentar una partida cuesta unas 25 respuestas del modelo: de uno a varios minutos, según la carga del servidor.</li></ul></div></div>
+<h3 style="margin-top:36px">La versión 0.153.0, medida a ciegas</h3>
+<p>Ahora el comentador sabe cómo se llegó a la jugada, qué amenaza, qué tenía de mejor cada bando y qué pasó después. Lo ajusté con 12 partidas y lo medí con otras 16 que no había visto. Dos modelos eligieron el mejor comentario de cada pareja sin saber de qué versión era.</p>
+<div class="tb"><table id="tmed"></table></div>
+<p style="margin-top:18px">La mejora es modesta: un juez casi no la nota en el conjunto, y ambos la ven en las jugadas que el autor del libro también comenta. Probé además dos borradores con un editor que los contrasta. Costaba casi el triple de peticiones y los jueces se contradecían, así que lo quité.</p>
 <div id="ciego"></div></div></section>
 
 <section class="band tint" id="modelos"><div class="in"><h2>Qué modelo conviene</h2>
@@ -89,7 +93,10 @@ code{font:15px/1.4 ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
 <section class="band" id="base"><div class="in"><h2>La base de comentarios, reconstruida</h2>
 <p>El repositorio privado <code>chessreader-resources</code> guardaba los comentarios tal como salieron de los libros, sin los textos estandarizados de noviembre. Rehíce la base con el lector actual y, con tu aprobación, la subí el 25 de diciembre de 2026.</p>
 <p>Los 22.718 comentarios pasaron por deepseek-v4-flash. Una prueba final compara cada jugada del texto nuevo con las del original: pieza, casilla, número y bando. Los que habían quedado iguales al original se pidieron de nuevo, una vez; 109 no pasaron los controles y conservan sólo el original.</p>
-<div class="tb"><table id="tbase"></table></div></div></section>
+<div class="tb"><table id="tbase"></table></div>
+<h3 style="margin-top:36px">Cuándo vale cada comentario</h3>
+<p>Un comentario puede hablar sólo de la posición, y entonces sirve en cualquier partida que llegue a ella. Otros dependen de cómo se llegó o de lo que se jugó después. Cada comentario lleva ahora su condición, comprobada con las jugadas de su propia partida, y la aplicación lo muestra sólo donde se cumple.</p>
+<div class="tb"><table id="tcond"></table></div></div></section>
 
 <section class="band tint" id="originales"><div class="in"><h2>Los libros frente a las partidas originales</h2>
 <p>Busqué cada partida por sus jugadas, no por el título. «Termina antes» suele ser que el libro abrevia; «el lector la corta» es un fallo nuestro.</p>
@@ -186,7 +193,7 @@ $('lv').onclick=e=>{const b=e.target.closest('[data-lv]');if(b){lv=+b.dataset.lv
 $('mas').innerHTML=D.masters.map(([n,v])=>`<span>${n}</span><div class="bar"><u style="width:${v/43*70}%"></u><em style="left:${v/43*70}%">${v}%</em></div>`).join('');
 const tab=(id,cap,head,rows,num=[],top=-1)=>{$(id).innerHTML=`<caption>${cap}</caption><thead><tr>${head.map((h,i)=>`<th scope="col"${num.includes(i)?' class="n"':''}>${h}</th>`).join('')}</tr></thead><tbody>${rows.map((r,j)=>`<tr${j===top?' class="win"':''}>${r.map((c,i)=>`<td${num.includes(i)?' class="n"':''}>${c}</td>`).join('')}</tr>`).join('')}</tbody>`};
 $('veredicto').innerHTML=D.verdict;$('mnota').textContent=D.modelNote;
-tab('mcom',...D.commentators);tab('mstd',...D.standard);tab('tbase',...D.base);tab('trec',...D.resources);
+tab('mcom',...D.commentators);tab('mstd',...D.standard);tab('tbase',...D.base);tab('tmed',...D.measure);tab('tcond',...D.conditions);tab('trec',...D.resources);
 tab('tlib','Partidas de cada libro comparadas con su original',['Libro','Iguales','Con diferencias','Termina antes','El lector la corta','No está o es otra'],D.books,[1,2,3,4,5]);
 let sure=true;const fx=()=>{const r=D.fixes.filter(f=>f.s===sure);$('ff').innerHTML=[[true,'Seguras'],[false,'Por revisar']].map(([v,n])=>`<button data-ff="${v}" aria-pressed="${v===sure}">${n} (${D.fixes.filter(f=>f.s===v).length})</button>`).join('');
 tab('tfix',sure?'Jugada impresa y jugada de la partida original':'La marca «en dos libros» indica que ambos imprimen lo mismo: ahí sospecho de la colección',['Libro y capítulo','Partida','Jugada','Impreso','Original'],r.map(f=>[esc(f.b)+', cap. '+f.c,esc(f.n)+' '+f.y+(f.t?' <b>en dos libros</b>':''),f.m,esc(f.p),f.k]))};fx();
