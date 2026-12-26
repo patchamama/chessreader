@@ -386,10 +386,11 @@ function readRemark(facts: MomentFacts, options: MomentPromptOptions, answer: st
   }
 }
 
-/** A request answered, checked, and asked for once more naming what was wrong. Null when neither will do. */
-async function checkedRemark(
-  request: LlmRequest, facts: MomentFacts, options: MomentPromptOptions, complete: (request: LlmRequest) => Promise<LlmResult>,
+/** The remark of one moment: asked for, checked, and asked for once more naming what was wrong. Null when neither will do. */
+export async function writeMomentComment(
+  facts: MomentFacts, options: MomentPromptOptions, complete: (request: LlmRequest) => Promise<LlmResult>,
 ): Promise<string | null> {
+  const request = momentCommentPrompt(facts, options)
   const answer = await complete(request)
   const first = readRemark(facts, options, answer.text)
   if (!first.problems.length) return first.comment
@@ -403,36 +404,6 @@ async function checkedRemark(
   })
   const second = readRemark(facts, options, again.text)
   return second.problems.length ? null : second.comment
-}
-
-/** The remark of one moment: asked for, checked, and asked for once more naming what was wrong. Null when neither will do. */
-export function writeMomentComment(
-  facts: MomentFacts, options: MomentPromptOptions, complete: (request: LlmRequest) => Promise<LlmResult>,
-): Promise<string | null> {
-  return checkedRemark(momentCommentPrompt(facts, options), facts, options, complete)
-}
-
-/** The request for the final remark out of two drafts, for an editor who holds them against the facts. */
-export function editorPrompt(facts: MomentFacts, options: MomentPromptOptions, drafts: string[]): LlmRequest {
-  const request = momentCommentPrompt(facts, options)
-  return {
-    ...request,
-    system: `${request.system}\n${[
-      'You are now the editor: two drafts of the remark are given after the facts. First hold every statement of each draft against the facts, one by one: who attacks or defends what, who gains material, who stands better, whether a move wins or loses, whether something came true. Whatever the facts do not show is false for you.',
-      'Then keep the draft whose point matters more and give its final version: without its false or empty statements, with a better reason of the other draft when it is true, and nothing new of your own. Do not make it longer, and do not mention the drafts.',
-    ].join(' ')}`,
-    messages: [{ role: 'user', text: `${request.messages[0].text}\n\n${drafts.map((d, i) => `Draft ${i + 1}: ${d}`).join('\n')}` }],
-  }
-}
-
-/** The remark of a moment written twice and settled by an editor; the first good draft when the editor's will not do. */
-export async function writeEditedComment(
-  facts: MomentFacts, options: MomentPromptOptions, complete: (request: LlmRequest) => Promise<LlmResult>,
-): Promise<string | null> {
-  const write = () => writeMomentComment(facts, options, complete)
-  const drafts = (await Promise.all([write(), write().catch(() => null)])).filter((d): d is string => !!d)
-  if (!drafts.length) return null
-  return (await checkedRemark(editorPrompt(facts, options, drafts), facts, options, complete).catch(() => null)) ?? drafts[0]
 }
 
 /** The one thing worth saying about the move: remarks that try to say everything say nothing. */
@@ -526,7 +497,7 @@ export async function writeGameRemarks(args: GameRemarksArgs): Promise<{ remarks
         facts.focus = remarkFocus(facts, review.moves[i].quality, long)
         if (args.similar) facts.examples = await args.similar(facts).catch(() => [])
         const said = Object.keys(remarks).map(Number).sort((a, b) => b - a).filter((p) => p <= i).slice(0, 4).map((p) => remarks[p])
-        const comment = await writeEditedComment(facts, { lang, level, audience, said }, complete)
+        const comment = await writeMomentComment(facts, { lang, level, audience, said }, complete)
         if (comment) remarks[i + 1] = comment
       } catch {
         // The template remark stays; only a stop ends the run.

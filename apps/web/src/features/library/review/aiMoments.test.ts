@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { recognizeGames, reviewGame } from '@chess-ebook/chess-shared'
 import type { LlmRequest } from '../../../shared/llm'
-import { commentGameWithAi, localLetters, momentCommentPrompt, momentFactsText, parseClaims, parseMomentComment, validateMomentComment, writeEditedComment, writeGameRemarks, MOMENT_COMMENT_SYSTEM } from './aiMoments'
+import { commentGameWithAi, localLetters, momentCommentPrompt, momentFactsText, parseClaims, parseMomentComment, validateMomentComment, writeGameRemarks, MOMENT_COMMENT_SYSTEM } from './aiMoments'
 import { momentFacts } from './momentFacts'
 import { recommentGame, type CommentOptions } from './recommentGame'
 import { setReviewEngine } from './reviewStore'
@@ -282,35 +282,13 @@ describe('writeGameRemarks for a chosen reader (S4)', () => {
     // White can take the loose pawn on e5 at every move and always loses to the same reply.
     const sans = ['e4', 'e5', 'Nf3', 'a6', 'a3', 'h6', 'h3', 'b6', 'c3', 'Bb7', 'g3', 'g6', 'b4', 'b5', 'h4', 'h5', 'Bg2', 'c6', 'Rh2', 'a5']
     const game = buildPlies(sans, flat(sans.length, 0))
-    // Each moment is asked for more than once (drafts, editor): a trap belongs to one position.
+    // Each moment is asked for more than once (a second try): a trap belongs to one position.
     const told = new Map<string, Set<string>>()
     await writeGameRemarks({ ...base, plies: game, review: reviewGame(game), audience: 'beginner',
       analyse: async () => [{ idx: 1, depth: 1, scoreCp: 600, pv: ['a8a7'] }],
       complete: async (r) => { const m = /Position before the move \(FEN\): (.+)[\s\S]*Natural move that fails: (\S+)/.exec(r.messages[0].text); if (m) told.set(m[2], (told.get(m[2]) ?? new Set()).add(m[1])); return { text: '{"comment": "Black develops.", "claims": []}', model: 'fake' } } })
     expect(told.size).toBeGreaterThan(0)
     for (const positions of told.values()) expect(positions.size).toBe(1)
-  })
-
-  it('writes two drafts and lets an editor settle them; the first good draft stands when the editor fails', async () => {
-    const facts = momentFacts(plies, 10)
-    const options = { lang: 'en', level: 3 as const, audience: 'club' as const }
-    const run = async (final: string) => {
-      const asked: LlmRequest[] = []
-      let n = 0
-      const text = await writeEditedComment(facts, options, async (r) => {
-        asked.push(r)
-        const comment = r.system!.includes('You are now the editor') ? final : `Draft number ${++n}.`
-        return { text: JSON.stringify({ comment, claims: [] }), model: 'fake' }
-      })
-      return { asked, text }
-    }
-    const good = await run('The knight goes for the king.')
-    expect(good.text).toBe('The knight goes for the king.')
-    expect(good.asked).toHaveLength(3)
-    expect(good.asked[2].messages[0].text).toContain('Draft 1: Draft number 1.\nDraft 2: Draft number 2.')
-    expect(good.asked[2].messages[0].text).toContain('Position before the move (FEN)')
-    // A move that is in no fact is refused twice: the draft stays.
-    expect((await run('Better was 6. Qh8.')).text).toBe('Draft number 1.')
   })
 
   it('reads no claims from an answer without them', () => {
