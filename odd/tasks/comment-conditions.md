@@ -22,8 +22,8 @@ Constraints: book text is copyrighted: no excerpts in git or public pages. The k
 - [x] T2 (S1, S2, S3) Script that writes the conditions, checked against the source game; choose the model on the sample. Inline.
 - [x] T3 (S1, S2) Database, API and static files carry the conditions; the app applies them. Inline. Risk: item 3 (format others read, only an optional field).
 - [x] T4 (S4, S5) Generation: baseline on held-out games, foresight facts from Stockfish and the real continuation, lessons from the annotated games, second measure. Inline.
-- [ ] T5 (S1) Run over the whole database in a copy, check, rebuild on a local branch of the resources repository. Inline.
-- [ ] T6 Report, docs, version, final checks. Inline.
+- [x] T5 (S1) Run over the whole database in a copy, check, rebuild on a local branch of the resources repository. Inline.
+- [x] T6 Report, docs, version, final checks. Inline.
 
 ## Log
 
@@ -40,3 +40,5 @@ Constraints: book text is copyrighted: no excerpts in git or public pages. The k
 - L8 (2026-12-26) T4 measured on the 16 held-out games, same judges (gemma4 / qwen3.6), share won by the first. Facts and lessons without the editor against 0.152.0: 51 % / 63 %, and on the moves the author also comments 59 % / 63 %. With the editor against 0.152.0: 58 % / 69 %, author's moves 61 % / 64 %. With the editor against without it: 45 % / 60 %, author's moves 46 % / 62 %: the judges contradict each other. Requests: 1,091 with it, 395 without. Decision: the editor is removed (it stays in b9a4a5e). The gain that is kept is modest: one judge sees almost none over all remarks. L6 is closed.
 - L9 (2026-12-26) T5, the pass is complete: 21,194 comments read, 0 conditions fail in their own game (`--check`). True of the position alone 3,584; last move 17,420; earlier moves 2,943; what follows 1,501; own game only 517 (a comment may have several). 1,524 have no condition: 943, refused three times because its condition fails in its own game, and 1,523 not counted by the pass, presumably the hidden ones (to confirm). Web suite: 2,176 passed (4 workers, 20 s per test).
 - L10 PENDING for T5: read a sample of `conditions/run.sqlite`; rebuild on the local branch `feat/comment-conditions` of the resources repository keeping translations and conditions; `scripts/validate.py`; commit there; ask before pushing. PENDING for T6: look at the report in a browser (sections and tables of 0.153.0 are written, not seen), update the artifact. The release of 0.153.0 waits for the user.
+- L11 (2026-12-26) The 1,523 without conditions are the comments with an empty standard text; the app does not show them. 943, refused three times, was set by hand to its own game only. Sample read: 40 comments marked true of the position alone, two or three doubtful (a "Draw." left in the text, a plan the player chose). Rebuilt database: 22,718 comments, 17,611 with conditions, 0 fail in their own game, nothing but `when` differs from the published one; validate.py 0 errors. Local commit fc57a73 of the resources repository, not pushed. Report seen at 1280 and 390 px. The artifact of the report belongs to another account and could not be updated.
+- L12 Waiting for the user: push of the resources database, release of 0.153.0.
