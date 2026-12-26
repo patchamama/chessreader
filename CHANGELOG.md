@@ -2,6 +2,12 @@
 
 Every version of ChessReader, newest first: the date of its tag and the commits it brought (from the git history; versions follow `apps/web/src/version.ts`).
 
+## v0.153.0 — 2026-12-26
+
+- feat(comments): comments of the database say in which other games they hold, and are shown only there
+- feat(scripts): comment-conditions reads each comment next to its own game and checks the result on it
+- feat(commentary): AI remarks know how the game came to the move, what it threatens and what came of it
+
 ## v0.152.0 — 2026-12-25
 
 - feat(commentary): write AI commentary for a chosen reader, with the long view, traps and board-checked claims
